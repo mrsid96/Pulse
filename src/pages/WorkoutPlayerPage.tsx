@@ -10,7 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/features/auth/AuthContext'
-import { getWorkoutDayById, updateWorkoutDay, addWorkoutHistory } from '@/services/firestore'
+import { getWorkoutDayById, updateWorkoutDay, addWorkoutHistory, getWorkoutHistory } from '@/services/firestore'
+import { onWorkoutCompleted } from '@/services/gamification/events'
+import { ACHIEVEMENTS } from '@/constants'
 import { getExerciseById } from '@/constants/exercises'
 import { resolveExerciseVideo } from '@/constants/exerciseVideos'
 import { formatDuration } from '@/utils/format'
@@ -27,6 +29,8 @@ export default function WorkoutPlayerPage() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [loading, setLoading] = useState(true)
   const [completed, setCompleted] = useState(false)
+  const [workoutNotes, setWorkoutNotes] = useState('')
+  const [xpResult, setXpResult] = useState<{ xpEarned: number; leveledUp: boolean; newLevel: number; newAchievements: string[] } | null>(null)
   const [restTimer, setRestTimer] = useState(0)
   const [timerActive, setTimerActive] = useState(false)
   const [startTime] = useState(Date.now())
@@ -112,9 +116,17 @@ export default function WorkoutPlayerPage() {
       completionPercent: Math.round((completedCount / workout.exercises.length) * 100),
       skippedExercises: workout.exercises.filter((e) => e.skipped).map((e) => e.exerciseId),
       completedAt: new Date().toISOString(),
+      notes: workoutNotes || undefined,
     })
 
+    const history = await getWorkoutHistory(user.uid)
+    const result = await onWorkoutCompleted(user.uid, history)
+    setXpResult(result)
+
     confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } })
+    if (result.leveledUp) {
+      setTimeout(() => confetti({ particleCount: 150, spread: 100, origin: { y: 0.4 } }), 500)
+    }
     setCompleted(true)
   }
 
@@ -136,8 +148,27 @@ export default function WorkoutPlayerPage() {
         <div className="grid grid-cols-3 gap-4">
           <Card><CardContent className="p-4"><p className="text-2xl font-bold">{formatDuration(workout.actualDuration || 0)}</p><p className="text-xs text-muted-foreground">Duration</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-2xl font-bold">{workout.caloriesEstimate}</p><p className="text-xs text-muted-foreground">Calories</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-2xl font-bold">{Math.round((workout.exercises.filter((e) => e.completed).length / workout.exercises.length) * 100)}%</p><p className="text-xs text-muted-foreground">Complete</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-2xl font-bold text-primary">+{xpResult?.xpEarned || 100}</p><p className="text-xs text-muted-foreground">XP Earned</p></CardContent></Card>
         </div>
+        {xpResult?.leveledUp && (
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="rounded-lg bg-primary/10 p-4">
+            <p className="text-lg font-bold text-primary">Level Up! 🎊</p>
+            <p className="text-sm text-muted-foreground">You reached Level {xpResult.newLevel}</p>
+          </motion.div>
+        )}
+        {xpResult && xpResult.newAchievements.length > 0 && (
+          <div className="space-y-2">
+            {xpResult.newAchievements.map((aid) => {
+              const a = ACHIEVEMENTS.find((x) => x.id === aid)
+              return a ? (
+                <div key={aid} className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3">
+                  <p className="font-medium">{a.icon} Achievement Unlocked!</p>
+                  <p className="text-sm">{a.name}</p>
+                </div>
+              ) : null
+            })}
+          </div>
+        )}
         <Button onClick={() => navigate('/dashboard')} size="lg">Back to Dashboard</Button>
       </motion.div>
     )
@@ -225,6 +256,19 @@ export default function WorkoutPlayerPage() {
           </Button>
         )}
       </div>
+
+      {isLast && (
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Workout Notes (optional)</label>
+          <textarea
+            className="w-full rounded-lg border bg-background p-3 text-sm resize-none"
+            rows={2}
+            placeholder="Felt strong, increase weight, knee pain..."
+            value={workoutNotes}
+            onChange={(e) => setWorkoutNotes(e.target.value)}
+          />
+        </div>
+      )}
     </div>
   )
 }

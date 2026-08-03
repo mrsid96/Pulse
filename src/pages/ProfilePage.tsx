@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Settings, Award, Heart, Calendar } from 'lucide-react'
+import { Settings, Award, Heart, Calendar, Grid3x3, Medal, BarChart2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWorkoutHistory, getUserAchievements } from '@/services/firestore'
+import { getUserStats } from '@/services/firestore/users'
+import { XPBar } from '@/components/gamification/XPBar'
+import { LevelBadge } from '@/components/gamification/LevelBadge'
+import type { UserStats } from '@/types/gamification'
 import { ACHIEVEMENTS } from '@/constants'
 import { capitalize } from '@/utils/format'
 import type { WorkoutHistoryEntry, UserAchievement } from '@/types'
@@ -15,6 +19,7 @@ export default function ProfilePage() {
   const { user, preferences } = useAuth()
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>([])
   const [achievements, setAchievements] = useState<UserAchievement[]>([])
+  const [stats, setStats] = useState<UserStats | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -23,6 +28,7 @@ export default function ProfilePage() {
       try {
         setHistory(await getWorkoutHistory(user!.uid))
         setAchievements(await getUserAchievements(user!.uid))
+        setStats(await getUserStats(user!.uid))
       } catch (err) {
         console.error(err)
       } finally {
@@ -50,8 +56,17 @@ export default function ProfilePage() {
         <div>
           <h1 className="text-2xl font-bold">{user?.displayName}</h1>
           <p className="text-muted-foreground">{user?.email}</p>
+          {stats && <div className="mt-1"><LevelBadge level={stats.level} /></div>}
         </div>
       </div>
+
+      {stats && (
+        <Card>
+          <CardContent className="p-4">
+            <XPBar xp={stats.xp} level={stats.level} />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
@@ -114,6 +129,9 @@ export default function ProfilePage() {
         <Link to="/settings"><Button variant="outline" className="w-full justify-start"><Settings className="mr-2 h-4 w-4" /> Settings</Button></Link>
         <Link to="/favorites"><Button variant="outline" className="w-full justify-start"><Heart className="mr-2 h-4 w-4" /> Favorites</Button></Link>
         <Link to="/calendar"><Button variant="outline" className="w-full justify-start"><Calendar className="mr-2 h-4 w-4" /> Calendar</Button></Link>
+        <Link to="/heatmap"><Button variant="outline" className="w-full justify-start"><Grid3x3 className="mr-2 h-4 w-4" /> Heatmap</Button></Link>
+        <Link to="/records"><Button variant="outline" className="w-full justify-start"><Medal className="mr-2 h-4 w-4" /> Personal Records</Button></Link>
+        <Link to="/monthly-summary"><Button variant="outline" className="w-full justify-start"><BarChart2 className="mr-2 h-4 w-4" /> Monthly Summary</Button></Link>
       </div>
     </div>
   )

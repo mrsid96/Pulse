@@ -73,6 +73,7 @@ export interface UserProfile {
   uid: string
   name: string
   email: string
+  username: string
   photoURL: string | null
   createdAt: string
   updatedAt: string
@@ -177,6 +178,7 @@ export interface WorkoutHistoryEntry {
   completionPercent: number
   skippedExercises: string[]
   completedAt: string
+  notes?: string
 }
 
 export interface WeightEntry {
@@ -211,7 +213,13 @@ export interface Achievement {
     | 'calories'
     | 'goal'
     | 'first'
+    | 'social'
+    | 'challenge'
+    | 'leaderboard'
 }
+
+export * from './social'
+export * from './gamification'
 
 export interface UserAchievement {
   id: string

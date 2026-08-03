@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWeightHistory, addWeightEntry, getMeasurements, addMeasurement } from '@/services/firestore'
+import { onWeightUpdated } from '@/services/gamification/events'
 import { formatDate, toISODate } from '@/utils/format'
 import type { WeightEntry, MeasurementEntry } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
@@ -36,6 +37,7 @@ export default function ProgressPage() {
       date: toISODate(),
     }
     await addWeightEntry(entry)
+    await onWeightUpdated(user.uid)
     setWeights([entry, ...weights])
     setNewWeight('')
   }

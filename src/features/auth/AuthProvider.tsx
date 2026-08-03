@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { subscribeToAuth } from '@/services/firebase/auth'
-import { getUserPreferences, createUserProfile, getUserProfile } from '@/services/firestore'
+import { createUserProfile, getUserProfile, getUserPreferences } from '@/services/firestore'
+import { generateUsername } from '@/services/firestore/users'
 import { AuthContext } from './AuthContext'
 import type { UserPreferences } from '@/types'
 
@@ -21,9 +22,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             uid: firebaseUser.uid,
             name: firebaseUser.displayName || 'User',
             email: firebaseUser.email || '',
+            username: generateUsername(firebaseUser.displayName || 'user', firebaseUser.uid),
             photoURL: firebaseUser.photoURL,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
+          })
+        } else if (!existing.username) {
+          const { updateDoc, doc } = await import('firebase/firestore')
+          const { db } = await import('@/services/firebase/config')
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            username: generateUsername(existing.name, firebaseUser.uid),
           })
         }
 

@@ -10,6 +10,10 @@ import {
   LogOut,
   Menu,
   X,
+  Users,
+  Swords,
+  Trophy,
+  Award,
 } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/utils/cn'
@@ -19,6 +23,10 @@ import { APP_NAME } from '@/constants'
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/friends', icon: Users, label: 'Friends' },
+  { to: '/challenges', icon: Swords, label: 'Challenges' },
+  { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
+  { to: '/achievements', icon: Award, label: 'Achievements' },
   { to: '/planner', icon: Calendar, label: 'Planner' },
   { to: '/workout', icon: Dumbbell, label: 'Workout' },
   { to: '/library', icon: Library, label: 'Library' },

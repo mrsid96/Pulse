@@ -3,6 +3,12 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWorkoutHistory } from '@/services/firestore'
+import { getUserStats } from '@/services/firestore/users'
+import { getFriendCount } from '@/services/firestore/friends'
+import { getFriendIds } from '@/services/firestore/friends'
+import { getUserProfilesByIds } from '@/services/firestore/users'
+import { buildLeaderboard } from '@/services/leaderboard'
+import type { UserStats } from '@/types/gamification'
 import { formatDuration } from '@/utils/format'
 import type { WorkoutHistoryEntry } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
@@ -10,6 +16,9 @@ import { PageSkeleton } from '@/components/ui/skeleton'
 export default function StatisticsPage() {
   const { user, loading: authLoading } = useAuth()
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>([])
+  const [stats, setStats] = useState<UserStats | null>(null)
+  const [rank, setRank] = useState<number | null>(null)
+  const [friendCount, setFriendCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -21,10 +30,34 @@ export default function StatisticsPage() {
 
     let cancelled = false
 
-    getWorkoutHistory(user.uid)
-      .then((h) => { if (!cancelled) setHistory(h) })
-      .catch(console.error)
-      .finally(() => { if (!cancelled) setLoading(false) })
+    async function load() {
+      try {
+        const h = await getWorkoutHistory(user!.uid)
+        if (!cancelled) setHistory(h)
+        const s = await getUserStats(user!.uid)
+        if (!cancelled) setStats(s)
+        const fc = await getFriendCount(user!.uid)
+        if (!cancelled) setFriendCount(fc)
+
+        const friendIds = await getFriendIds(user!.uid)
+        const allIds = [user!.uid, ...friendIds]
+        const profiles = await getUserProfilesByIds(allIds)
+        const statsMap = new Map<string, UserStats>()
+        const historyMap = new Map<string, WorkoutHistoryEntry[]>()
+        await Promise.all(allIds.map(async (id) => {
+          statsMap.set(id, await getUserStats(id))
+          historyMap.set(id, id === user!.uid ? h : await getWorkoutHistory(id))
+        }))
+        const board = buildLeaderboard(allIds, profiles, statsMap, historyMap, 'weekly', user!.uid)
+        const myRank = board.find((e) => e.userId === user!.uid)?.rank
+        if (!cancelled) setRank(myRank ?? null)
+      } catch (err) {
+        console.error(err)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
 
     return () => { cancelled = true }
   }, [user, authLoading])
@@ -61,6 +94,25 @@ export default function StatisticsPage() {
           </Card>
         ))}
       </div>
+
+      {stats && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'XP', value: stats.xp },
+            { label: 'Level', value: stats.level },
+            { label: 'Friends', value: friendCount },
+            { label: 'Leaderboard Rank', value: rank ? `#${rank}` : '—' },
+            { label: 'Challenges Won', value: stats.challengesWon },
+          ].map((stat) => (
+            <Card key={stat.label}>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">{stat.label}</p>
+                <p className="text-2xl font-bold">{stat.value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {!hasWorkoutData ? (
         <Card>
