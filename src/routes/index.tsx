@@ -1,0 +1,113 @@
+import { lazy, Suspense } from 'react'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { AppLayout } from '@/layouts/AppLayout'
+import { FullPageLoader } from '@/components/common/LoadingSpinner'
+import { useAuth } from '@/features/auth/AuthContext'
+import type { ReactNode } from 'react'
+
+const LandingPage = lazy(() => import('@/pages/LandingPage'))
+const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'))
+const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const PlannerPage = lazy(() => import('@/pages/PlannerPage'))
+const WorkoutRedirectPage = lazy(() => import('@/pages/WorkoutRedirectPage'))
+const WorkoutPlayerPage = lazy(() => import('@/pages/WorkoutPlayerPage'))
+const ProgressPage = lazy(() => import('@/pages/ProgressPage'))
+const StatisticsPage = lazy(() => import('@/pages/StatisticsPage'))
+const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
+const CalendarPage = lazy(() => import('@/pages/CalendarPage'))
+const AchievementsPage = lazy(() => import('@/pages/AchievementsPage'))
+const LibraryPage = lazy(() => import('@/pages/LibraryPage'))
+const ExerciseDetailPage = lazy(() => import('@/pages/ExerciseDetailPage'))
+const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'))
+const StaticPages = lazy(() => import('@/pages/StaticPages'))
+
+function LazyPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<FullPageLoader />}>{children}</Suspense>
+}
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  if (loading) return <FullPageLoader />
+  if (!user) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+function OnboardingGuard({ children }: { children: ReactNode }) {
+  const { preferences, loading } = useAuth()
+  if (loading) return <FullPageLoader />
+  if (!preferences?.onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />
+  }
+  return <>{children}</>
+}
+
+function OnboardingRoute({ children }: { children: ReactNode }) {
+  const { user, preferences, loading } = useAuth()
+  if (loading) return <FullPageLoader />
+  if (!user) return <Navigate to="/login" replace />
+  if (preferences?.onboardingCompleted) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <LazyPage><LandingPage /></LazyPage>,
+  },
+  {
+    path: '/login',
+    element: <LazyPage><LoginPage /></LazyPage>,
+  },
+  {
+    path: '/onboarding',
+    element: (
+      <ProtectedRoute>
+        <OnboardingRoute>
+          <LazyPage><OnboardingPage /></LazyPage>
+        </OnboardingRoute>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/about',
+    element: <LazyPage><StaticPages /></LazyPage>,
+  },
+  {
+    path: '/privacy',
+    element: <LazyPage><StaticPages /></LazyPage>,
+  },
+  {
+    path: '/terms',
+    element: <LazyPage><StaticPages /></LazyPage>,
+  },
+  {
+    element: (
+      <ProtectedRoute>
+        <OnboardingGuard>
+          <AppLayout />
+        </OnboardingGuard>
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: '/dashboard', element: <LazyPage><DashboardPage /></LazyPage> },
+      { path: '/planner', element: <LazyPage><PlannerPage /></LazyPage> },
+      { path: '/workout/:id', element: <LazyPage><WorkoutPlayerPage /></LazyPage> },
+      { path: '/workout', element: <LazyPage><WorkoutRedirectPage /></LazyPage> },
+      { path: '/progress', element: <LazyPage><ProgressPage /></LazyPage> },
+      { path: '/statistics', element: <LazyPage><StatisticsPage /></LazyPage> },
+      { path: '/profile', element: <LazyPage><ProfilePage /></LazyPage> },
+      { path: '/settings', element: <LazyPage><SettingsPage /></LazyPage> },
+      { path: '/calendar', element: <LazyPage><CalendarPage /></LazyPage> },
+      { path: '/achievements', element: <LazyPage><AchievementsPage /></LazyPage> },
+      { path: '/library', element: <LazyPage><LibraryPage /></LazyPage> },
+      { path: '/library/:exerciseId', element: <LazyPage><ExerciseDetailPage /></LazyPage> },
+      { path: '/favorites', element: <LazyPage><FavoritesPage /></LazyPage> },
+    ],
+  },
+  {
+    path: '*',
+    element: <LazyPage><StaticPages /></LazyPage>,
+  },
+])

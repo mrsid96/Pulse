@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isResourceOwner() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    function isRequestOwner() {
+      return isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read, create, update: if isOwner(userId);
+    }
+
+    match /userPreferences/{userId} {
+      allow read, create, update: if isOwner(userId);
+    }
+
+    match /workoutPlans/{planId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow update, delete: if isResourceOwner();
+    }
+
+    match /workoutDays/{dayId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow update, delete: if isResourceOwner();
+    }
+
+    match /workoutHistory/{historyId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow update, delete: if isResourceOwner();
+    }
+
+    match /weightHistory/{entryId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow update, delete: if isResourceOwner();
+    }
+
+    match /measurements/{entryId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow update, delete: if isResourceOwner();
+    }
+
+    match /favoriteExercises/{favId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+      allow delete: if isResourceOwner();
+    }
+
+    match /userAchievements/{achievementId} {
+      allow read: if isResourceOwner();
+      allow create: if isRequestOwner();
+    }
+
+    match /exerciseLibrary/{exerciseId} {
+      allow read: if true;
+    }
+
+    match /achievements/{achievementId} {
+      allow read: if true;
+    }
+  }
+}

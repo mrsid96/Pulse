@@ -1,0 +1,8 @@
+# Build command for Cloudflare Pages
+npm run build
+
+# Output directory
+dist
+
+# Node version
+NODE_VERSION=20

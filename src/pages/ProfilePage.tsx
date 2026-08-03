@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Settings, Award, Heart, Calendar } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/AuthContext'
+import { getWorkoutHistory, getUserAchievements } from '@/services/firestore'
+import { ACHIEVEMENTS } from '@/constants'
+import { capitalize } from '@/utils/format'
+import type { WorkoutHistoryEntry, UserAchievement } from '@/types'
+import { PageSkeleton } from '@/components/ui/skeleton'
+
+export default function ProfilePage() {
+  const { user, preferences } = useAuth()
+  const [history, setHistory] = useState<WorkoutHistoryEntry[]>([])
+  const [achievements, setAchievements] = useState<UserAchievement[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!user) return
+    async function load() {
+      try {
+        setHistory(await getWorkoutHistory(user!.uid))
+        setAchievements(await getUserAchievements(user!.uid))
+      } catch (err) {
+        console.error(err)
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [user])
+
+  if (loading) return <PageSkeleton />
+
+  const totalWorkouts = history.length
+  const totalCalories = history.reduce((s, h) => s + h.calories, 0)
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        {user?.photoURL ? (
+          <img src={user.photoURL} alt="" className="h-20 w-20 rounded-full" />
+        ) : (
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+            {user?.displayName?.[0] || 'U'}
+          </div>
+        )}
+        <div>
+          <h1 className="text-2xl font-bold">{user?.displayName}</h1>
+          <p className="text-muted-foreground">{user?.email}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold">{preferences?.weight || '—'} kg</p>
+            <p className="text-xs text-muted-foreground">Current Weight</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold">{totalWorkouts}</p>
+            <p className="text-xs text-muted-foreground">Workouts</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold">{totalCalories}</p>
+            <p className="text-xs text-muted-foreground">Calories Burned</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {preferences && (
+        <Card>
+          <CardHeader><CardTitle>Goals</CardTitle></CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-2">
+            <div><span className="text-muted-foreground">Goal: </span>{capitalize(preferences.goal.replace(/_/g, ' '))}</div>
+            <div><span className="text-muted-foreground">Timeline: </span>{preferences.goalTimeline} days</div>
+            <div><span className="text-muted-foreground">Frequency: </span>{preferences.workoutFrequency} days/week</div>
+            <div><span className="text-muted-foreground">Duration: </span>{preferences.maxWorkoutTime} min</div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2"><Award className="h-5 w-5" /> Achievements</CardTitle>
+          <Link to="/achievements"><Button variant="ghost" size="sm">View All</Button></Link>
+        </CardHeader>
+        <CardContent>
+          {achievements.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Complete workouts to unlock achievements.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {achievements.slice(0, 4).map((ua) => {
+                const a = ACHIEVEMENTS.find((x) => x.id === ua.achievementId)
+                if (!a) return null
+                return (
+                  <Badge key={ua.id} variant="success" className="px-3 py-1.5">
+                    {a.icon} {a.name}
+                  </Badge>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link to="/settings"><Button variant="outline" className="w-full justify-start"><Settings className="mr-2 h-4 w-4" /> Settings</Button></Link>
+        <Link to="/favorites"><Button variant="outline" className="w-full justify-start"><Heart className="mr-2 h-4 w-4" /> Favorites</Button></Link>
+        <Link to="/calendar"><Button variant="outline" className="w-full justify-start"><Calendar className="mr-2 h-4 w-4" /> Calendar</Button></Link>
+      </div>
+    </div>
+  )
+}
