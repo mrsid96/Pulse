@@ -19,6 +19,7 @@ import {
   DAY_LABELS,
 } from '@/constants'
 import { generateWorkoutPlan } from '@/services/planner/engine'
+import { loadPlannerExercises } from '@/services/exercisedb/planner'
 import { saveUserPreferences, saveWorkoutPlan } from '@/services/firestore'
 import { saveWorkoutDaysBatched } from '@/services/firestore/batch'
 import type { Gender, OnboardingData, DayOfWeek, Equipment, Injury } from '@/types'
@@ -36,6 +37,7 @@ export default function OnboardingPage() {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const [personal, setPersonal] = useState<{ age: number; gender: Gender; height: number; weight: number; bodyFat?: number }>({ age: 25, gender: 'male', height: 170, weight: 70 })
   const [goal, setGoal] = useState<OnboardingData['goal']>('general_fitness')
@@ -77,8 +79,9 @@ export default function OnboardingPage() {
   }
 
   async function handleSubmit() {
-    if (!user) return
+    if (!user?.uid) return
     setSubmitting(true)
+    setSubmitError(null)
 
     const data: OnboardingData = {
       ...personal,
@@ -101,9 +104,14 @@ export default function OnboardingPage() {
       onboardingCompleted: true,
     }
 
-    const { plan, days } = generateWorkoutPlan(user.uid, data)
-
     try {
+      const library = await loadPlannerExercises(data)
+      if (library.length === 0) {
+        throw new Error('No exercises found for your equipment. Try adding more equipment options.')
+      }
+
+      const { plan, days } = generateWorkoutPlan(user.uid, data, library)
+
       await saveUserPreferences(user.uid, prefs)
       await saveWorkoutPlan(plan)
       await saveWorkoutDaysBatched(days)
@@ -111,6 +119,7 @@ export default function OnboardingPage() {
       navigate('/dashboard')
     } catch (err) {
       console.error(err)
+      setSubmitError(err instanceof Error ? err.message : 'Failed to generate your plan. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -140,6 +149,11 @@ export default function OnboardingPage() {
         <h1 className="text-2xl font-bold">Let's set up your plan</h1>
         <p className="text-muted-foreground">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
         <Progress value={progress} className="mt-4" />
+        {submitError && (
+          <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            {submitError}
+          </p>
+        )}
       </div>
 
       <AnimatePresence mode="wait">

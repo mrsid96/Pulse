@@ -119,7 +119,6 @@ export interface Exercise {
   tips: string[]
   commonMistakes: string[]
   safetyNotes: string[]
-  youtubeVideoId: string
 }
 
 export interface WorkoutExercise {

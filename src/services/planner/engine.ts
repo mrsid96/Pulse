@@ -4,18 +4,17 @@ import type {
   WorkoutPlan,
   WorkoutDay,
   WorkoutExercise,
-  Exercise,
   MuscleGroup,
   DayOfWeek,
   Injury,
   Equipment,
   Difficulty,
 } from '@/types'
-import { EXERCISE_LIBRARY } from '@/constants/exercises'
+import type { PlannerExercise } from '@/services/exercisedb/planner'
 import { WORKOUT_SPLITS, SPLIT_MUSCLES, INJURY_EXERCISE_BLACKLIST } from '@/constants'
 import { toISODate } from '@/utils/format'
 
-function isExerciseAllowed(exercise: Exercise, injuries: Injury[], equipment: Equipment[]): boolean {
+function isExerciseAllowed(exercise: PlannerExercise, injuries: Injury[], equipment: Equipment[]): boolean {
   for (const injury of injuries) {
     if (injury === 'none') continue
     const blacklist = INJURY_EXERCISE_BLACKLIST[injury]
@@ -47,13 +46,14 @@ function selectExercises(
   data: OnboardingData,
   count: number,
   weekNumber: number,
-): Exercise[] {
+  library: PlannerExercise[],
+): PlannerExercise[] {
   const difficulties = getDifficultyFilter(data.experience)
-  const selected: Exercise[] = []
+  const selected: PlannerExercise[] = []
   const usedIds = new Set<string>()
 
   for (const muscle of muscles) {
-    const candidates = EXERCISE_LIBRARY.filter(
+    const candidates = library.filter(
       (e) =>
         (e.primaryMuscle === muscle || e.secondaryMuscle.includes(muscle)) &&
         difficulties.includes(e.difficulty) &&
@@ -75,7 +75,7 @@ function selectExercises(
   }
 
   while (selected.length < count) {
-    const remaining = EXERCISE_LIBRARY.filter(
+    const remaining = library.filter(
       (e) =>
         difficulties.includes(e.difficulty) &&
         isExerciseAllowed(e, data.injuries, data.equipment) &&
@@ -107,7 +107,7 @@ function getExerciseCount(maxTime: number, experience: string): number {
   }
 }
 
-function applyProgressiveOverload(exercise: Exercise, weekNumber: number): { sets: number; reps: string; restTime: number } {
+function applyProgressiveOverload(exercise: PlannerExercise, weekNumber: number): { sets: number; reps: string; restTime: number } {
   const phase = Math.floor((weekNumber - 1) / 4)
   let { sets, reps, restTime } = exercise
 
@@ -161,6 +161,7 @@ function getWorkoutDates(
 export function generateWorkoutPlan(
   userId: string,
   data: OnboardingData,
+  exerciseLibrary: PlannerExercise[],
 ): { plan: WorkoutPlan; days: WorkoutDay[] } {
   const startDate = new Date()
   const endDate = addDays(startDate, data.goalTimeline)
@@ -192,7 +193,7 @@ export function generateWorkoutPlan(
     const workoutType = split[splitIndex]
     const muscles = SPLIT_MUSCLES[workoutType] || ['full_body']
 
-    const exercises = selectExercises(muscles, data, exerciseCount, weekNumber)
+    const exercises = selectExercises(muscles, data, exerciseCount, weekNumber, exerciseLibrary)
     const workoutExercises: WorkoutExercise[] = exercises.map((ex) => {
       const overload = applyProgressiveOverload(ex, weekNumber)
       return {
@@ -228,7 +229,7 @@ export function generateWorkoutPlan(
   return { plan, days }
 }
 
-function overloadSets(exercise: Exercise, weekNumber: number): number {
+function overloadSets(exercise: PlannerExercise, weekNumber: number): number {
   return applyProgressiveOverload(exercise, weekNumber).sets
 }
 
@@ -258,16 +259,16 @@ export function findReplacementExercise(
   originalExerciseId: string,
   data: OnboardingData,
   excludeIds: string[],
-): Exercise | null {
-  const original = EXERCISE_LIBRARY.find((e) => e.id === originalExerciseId)
+  library: PlannerExercise[],
+): PlannerExercise | null {
+  const original = library.find((e) => e.id === originalExerciseId)
   if (!original) return null
 
-  const candidates = EXERCISE_LIBRARY.filter(
+  const candidates = library.filter(
     (e) =>
       e.id !== originalExerciseId &&
       !excludeIds.includes(e.id) &&
       e.primaryMuscle === original.primaryMuscle &&
-      e.difficulty === original.difficulty &&
       isExerciseAllowed(e, data.injuries, data.equipment),
   )
 

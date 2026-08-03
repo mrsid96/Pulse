@@ -1,17 +1,25 @@
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { getExerciseById } from '@/constants/exercises'
-import { resolveExerciseVideo } from '@/constants/exerciseVideos'
-import { ExerciseVideoPlayer } from '@/components/common/ExerciseVideoPlayer'
+import { useExercise } from '@/hooks/useExerciseDb'
+import { ExerciseGifPlayer } from '@/components/common/ExerciseGifPlayer'
+import { formatInstructions } from '@/services/exercisedb/mappers'
 import { capitalize } from '@/utils/format'
 
 export default function ExerciseDetailPage() {
   const { exerciseId } = useParams<{ exerciseId: string }>()
-  const exercise = exerciseId ? getExerciseById(exerciseId) : undefined
+  const { data: exercise, isLoading, isError } = useExercise(exerciseId)
 
-  if (!exercise) {
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (isError || !exercise) {
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <p className="text-muted-foreground">Exercise not found.</p>
@@ -25,7 +33,7 @@ export default function ExerciseDetailPage() {
     )
   }
 
-  const videoId = resolveExerciseVideo(exercise)
+  const instructions = formatInstructions(exercise.instructions)
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -38,64 +46,46 @@ export default function ExerciseDetailPage() {
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold">{exercise.name}</h1>
+        <h1 className="text-2xl font-bold capitalize">{exercise.name}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Badge variant="outline">{capitalize(exercise.primaryMuscle)}</Badge>
-          <Badge variant="secondary">{exercise.difficulty}</Badge>
-          <Badge variant="outline">{exercise.category}</Badge>
-          {exercise.equipment.map((eq) => (
-            <Badge key={eq} variant="outline">{capitalize(eq.replace('_', ' '))}</Badge>
+          {exercise.bodyParts?.map((part) => (
+            <Badge key={part} variant="outline">{capitalize(part)}</Badge>
+          ))}
+          {exercise.equipments?.map((eq) => (
+            <Badge key={eq} variant="secondary">{capitalize(eq)}</Badge>
           ))}
         </div>
       </div>
 
-      <ExerciseVideoPlayer videoId={videoId} title={exercise.name} />
+      <ExerciseGifPlayer gifUrl={exercise.gifUrl} name={exercise.name} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Overview</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <p className="text-muted-foreground">{exercise.description}</p>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <p className="text-lg font-bold">{exercise.sets}</p>
-              <p className="text-xs text-muted-foreground">Sets</p>
-            </div>
-            <div>
-              <p className="text-lg font-bold">{exercise.reps}</p>
-              <p className="text-xs text-muted-foreground">Reps</p>
-            </div>
-            <div>
-              <p className="text-lg font-bold">{exercise.restTime}s</p>
-              <p className="text-xs text-muted-foreground">Rest</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {exercise.tips.length > 0 && (
+      {exercise.targetMuscles && exercise.targetMuscles.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Tips</CardTitle>
+            <CardTitle className="text-base">Target Muscles</CardTitle>
           </CardHeader>
-          <CardContent>
-            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-              {exercise.tips.map((tip) => <li key={tip}>{tip}</li>)}
-            </ul>
+          <CardContent className="flex flex-wrap gap-2">
+            {exercise.targetMuscles.map((m) => (
+              <Badge key={m} variant="outline">{capitalize(m)}</Badge>
+            ))}
+            {exercise.secondaryMuscles?.map((m) => (
+              <Badge key={m} variant="secondary">{capitalize(m)} (secondary)</Badge>
+            ))}
           </CardContent>
         </Card>
       )}
 
-      {exercise.commonMistakes.length > 0 && (
+      {instructions.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Common Mistakes</CardTitle>
+            <CardTitle className="text-base">Instructions</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-              {exercise.commonMistakes.map((m) => <li key={m}>{m}</li>)}
-            </ul>
+            <ol className="list-inside list-decimal space-y-2 text-sm text-muted-foreground">
+              {instructions.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
           </CardContent>
         </Card>
       )}

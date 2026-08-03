@@ -25,23 +25,26 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (authLoading) return
-    if (!user) {
+
+    const uid = user?.uid
+    if (!uid) {
       setLoading(false)
       return
     }
 
     let cancelled = false
 
+    const userId = uid
     async function load() {
       try {
-        const p = await getActiveWorkoutPlan(user!.uid)
+        const p = await getActiveWorkoutPlan(userId)
         if (cancelled) return
-        if (p) {
+        if (p?.id) {
           setPlan(p)
-          const d = await getWorkoutDays(p.id, user!.uid)
+          const d = await getWorkoutDays(p.id, userId)
           if (!cancelled) setDays(d)
         }
-        const h = await getWorkoutHistory(user!.uid)
+        const h = await getWorkoutHistory(userId)
         if (!cancelled) setHistory(h)
       } catch (err) {
         console.error(err)
@@ -51,7 +54,7 @@ export default function DashboardPage() {
       }
     }
 
-    load()
+    void load()
     return () => { cancelled = true }
   }, [user, authLoading])
 

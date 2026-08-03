@@ -38,10 +38,10 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card transition-transform lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex h-full w-64 shrink-0 flex-col border-r border-border bg-card transition-transform lg:static lg:translate-x-0',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
@@ -52,7 +52,7 @@ export function AppLayout() {
           <span className="text-lg font-bold">{APP_NAME}</span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -101,7 +101,7 @@ export function AppLayout() {
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} />
       )}
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center border-b border-border px-4 lg:hidden">
           <button onClick={() => setMobileOpen(!mobileOpen)} className="p-2 cursor-pointer">
             {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}

@@ -66,7 +66,7 @@ npm run dev
 - Google Sign-In with persistent sessions
 - Multi-step onboarding questionnaire
 - Deterministic workout plan generation (30/60/90/120 days)
-- 250+ exercises with YouTube video demonstrations
+- 1,500+ exercises with GIF demonstrations via ExerciseDB (AscendAPI)
 - Workout player with rest timers
 - Progressive overload built into plans
 - Adaptive scheduling for missed workouts
@@ -84,7 +84,7 @@ src/
 ├── assets/        # Static images and icons
 ├── components/
 │   ├── ui/        # Design system primitives (Button, Card, Input)
-│   └── common/    # Shared app components (PageHeader, ExerciseVideoPlayer)
+│   └── common/    # Shared app components (PageHeader, ExerciseGifPlayer)
 ├── features/      # Domain modules — components, hooks, logic per feature
 │   ├── auth/      # Auth context and provider
 │   ├── onboarding/# Onboarding step components
@@ -93,11 +93,23 @@ src/
 ├── layouts/       # App shell layouts
 ├── pages/         # Route entry points (thin — compose features + fetch data)
 ├── routes/        # React Router configuration
-├── services/      # External integrations (Firebase, Firestore, planner engine)
+├── services/      # External integrations (Firebase, Firestore, ExerciseDB, planner)
 ├── types/         # Shared TypeScript types
 ├── utils/         # Pure utility functions
-└── constants/     # Static data (exercises, achievements, video map)
+└── constants/     # Static data (achievements, legacy exercise metadata)
 ```
+
+### Exercise data (ExerciseDB / AscendAPI)
+
+Exercise library, GIFs, and instructions come from the free [ExerciseDB OSS API](https://oss.exercisedb.dev/docs) (`https://oss.exercisedb.dev`). No API key is required for development.
+
+Optional override:
+
+```bash
+VITE_EXERCISEDB_API_URL=https://oss.exercisedb.dev
+```
+
+For production/commercial use, see [AscendAPI on RapidAPI](https://docs.ascendapi.com/quickstart/overview).
 
 ### Conventions
 

@@ -1,5 +1,4 @@
 import type { Exercise, MuscleGroup, Equipment, Difficulty, ExerciseCategory } from '@/types'
-import { getExerciseVideoId } from '@/constants/exerciseVideos'
 
 const MUSCLE_EXERCISES: Record<MuscleGroup, { names: string[]; equipment: Equipment[][] }> = {
   chest: {
@@ -271,7 +270,6 @@ function generateExercises(): Exercise[] {
           'Stop if you feel sharp pain',
           'Use appropriate weight for your fitness level',
         ],
-        youtubeVideoId: getExerciseVideoId(id, name, muscle),
       })
     })
   }

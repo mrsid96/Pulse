@@ -11,24 +11,27 @@ export default function WorkoutRedirectPage() {
 
   useEffect(() => {
     if (authLoading) return
-    if (!user) {
+
+    const uid = user?.uid
+    if (!uid) {
       navigate('/login', { replace: true })
       return
     }
 
     let cancelled = false
 
+    const userId = uid
     async function redirect() {
       try {
-        const plan = await getActiveWorkoutPlan(user!.uid)
+        const plan = await getActiveWorkoutPlan(userId)
         if (cancelled) return
 
-        if (!plan) {
+        if (!plan?.id) {
           navigate('/planner', { replace: true })
           return
         }
 
-        const days = await getWorkoutDays(plan.id, user!.uid)
+        const days = await getWorkoutDays(plan.id, userId)
         if (cancelled) return
 
         const today = toISODate()
@@ -42,7 +45,7 @@ export default function WorkoutRedirectPage() {
       }
     }
 
-    redirect()
+    void redirect()
     return () => { cancelled = true }
   }, [user, authLoading, navigate])
 

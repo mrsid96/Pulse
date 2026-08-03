@@ -11,13 +11,13 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWorkoutDayById, updateWorkoutDay, addWorkoutHistory } from '@/services/firestore'
-import { getExerciseById } from '@/constants/exercises'
-import { resolveExerciseVideo } from '@/constants/exerciseVideos'
-import { formatDuration } from '@/utils/format'
+import { useResolvedExercise } from '@/hooks/useExerciseDb'
+import { formatInstructions } from '@/services/exercisedb/mappers'
+import { formatDuration, capitalize } from '@/utils/format'
 import type { WorkoutDay } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { FullPageLoader } from '@/components/common/LoadingSpinner'
-import { ExerciseVideoPlayer } from '@/components/common/ExerciseVideoPlayer'
+import { ExerciseGifPlayer } from '@/components/common/ExerciseGifPlayer'
 
 export default function WorkoutPlayerPage() {
   const { id } = useParams<{ id: string }>()
@@ -54,7 +54,7 @@ export default function WorkoutPlayerPage() {
   }, [timerActive, restTimer])
 
   const currentExercise = workout?.exercises[currentIndex]
-  const exercise = currentExercise ? getExerciseById(currentExercise.exerciseId) : null
+  const { data: exercise, isLoading: exerciseLoading } = useResolvedExercise(currentExercise?.exerciseId)
   const progress = workout ? ((currentIndex + 1) / workout.exercises.length) * 100 : 0
 
   const markComplete = useCallback(() => {
@@ -143,8 +143,18 @@ export default function WorkoutPlayerPage() {
     )
   }
 
-  if (!exercise) return <FullPageLoader />
+  if (exerciseLoading) return <FullPageLoader />
 
+  if (!exercise) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-muted-foreground">Could not load exercise demonstration.</p>
+        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
+      </div>
+    )
+  }
+
+  const instructions = formatInstructions(exercise.instructions)
   const isLast = currentIndex === workout.exercises.length - 1
 
   return (
@@ -167,27 +177,27 @@ export default function WorkoutPlayerPage() {
         >
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">{exercise.name}</CardTitle>
+              <CardTitle className="text-xl capitalize">{exercise.name}</CardTitle>
               <div className="flex gap-2">
-                <Badge variant="outline">{exercise.primaryMuscle}</Badge>
+                {exercise.bodyParts?.map((part) => (
+                  <Badge key={part} variant="outline">{capitalize(part)}</Badge>
+                ))}
                 <Badge variant="secondary">{currentExercise?.sets} sets × {currentExercise?.reps}</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <ExerciseVideoPlayer
-                key={exercise.id}
-                videoId={resolveExerciseVideo(exercise)}
-                title={exercise.name}
+              <ExerciseGifPlayer
+                key={exercise.exerciseId}
+                gifUrl={exercise.gifUrl}
+                name={exercise.name}
               />
 
-              <p className="text-sm text-muted-foreground">{exercise.description}</p>
-
-              {exercise.tips.length > 0 && (
+              {instructions.length > 0 && (
                 <div>
-                  <p className="text-sm font-medium">Tips</p>
-                  <ul className="mt-1 list-inside list-disc text-sm text-muted-foreground">
-                    {exercise.tips.map((tip) => <li key={tip}>{tip}</li>)}
-                  </ul>
+                  <p className="text-sm font-medium">Instructions</p>
+                  <ol className="mt-1 list-inside list-decimal text-sm text-muted-foreground">
+                    {instructions.slice(0, 4).map((step, i) => <li key={i}>{step}</li>)}
+                  </ol>
                 </div>
               )}
 

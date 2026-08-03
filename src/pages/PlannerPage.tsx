@@ -21,20 +21,23 @@ export default function PlannerPage() {
 
   useEffect(() => {
     if (authLoading) return
-    if (!user) {
+
+    const uid = user?.uid
+    if (!uid) {
       setLoading(false)
       return
     }
 
     let cancelled = false
 
+    const userId = uid
     async function load() {
       try {
-        const p = await getActiveWorkoutPlan(user!.uid)
+        const p = await getActiveWorkoutPlan(userId)
         if (cancelled) return
-        if (p) {
+        if (p?.id) {
           setPlan(p)
-          const d = await getWorkoutDays(p.id, user!.uid)
+          const d = await getWorkoutDays(p.id, userId)
           if (!cancelled) setDays(d)
         }
       } catch (err) {
@@ -45,7 +48,7 @@ export default function PlannerPage() {
       }
     }
 
-    load()
+    void load()
     return () => { cancelled = true }
   }, [user, authLoading])
 

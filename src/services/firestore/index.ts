@@ -58,11 +58,16 @@ export async function saveWorkoutPlan(plan: WorkoutPlan): Promise<void> {
 }
 
 export async function getActiveWorkoutPlan(userId: string): Promise<WorkoutPlan | null> {
+  if (!userId) return null
+
   const q = query(collection(db, 'workoutPlans'), where('userId', '==', userId))
   const snap = await getDocs(q)
   if (snap.empty) return null
 
-  const plans = snap.docs.map((d) => d.data() as WorkoutPlan)
+  const plans = snap.docs.map((d) => ({
+    ...(d.data() as WorkoutPlan),
+    id: (d.data() as WorkoutPlan).id || d.id,
+  }))
   plans.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return plans[0] ?? null
 }
@@ -72,6 +77,8 @@ export async function saveWorkoutDays(days: WorkoutDay[]): Promise<void> {
 }
 
 export async function getWorkoutDays(planId: string, userId: string): Promise<WorkoutDay[]> {
+  if (!planId || !userId) return []
+
   const q = query(
     collection(db, 'workoutDays'),
     where('planId', '==', planId),
@@ -97,6 +104,8 @@ export async function addWorkoutHistory(entry: WorkoutHistoryEntry): Promise<voi
 }
 
 export async function getWorkoutHistory(userId: string): Promise<WorkoutHistoryEntry[]> {
+  if (!userId) return []
+
   const q = query(collection(db, 'workoutHistory'), where('userId', '==', userId))
   const snap = await getDocs(q)
   const history = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as WorkoutHistoryEntry)
