@@ -26,10 +26,14 @@ export interface PlannerExercise {
 
 function inferDifficulty(exercise: ExerciseDbExercise): Difficulty {
   const eqs = (exercise.equipments ?? []).map((e) => e.toLowerCase())
-  if (eqs.every((e) => ['body weight', 'resistance band', 'stability ball', 'bosu ball'].includes(e))) {
+  if (
+    eqs.every((e) =>
+      ['none (bodyweight exercise)', 'resistance band', 'gym mat', 'swiss ball'].includes(e),
+    )
+  ) {
     return 'beginner'
   }
-  if (eqs.some((e) => ['barbell', 'olympic barbell', 'smith machine'].includes(e))) {
+  if (eqs.some((e) => ['barbell', 'sz-bar', 'cable machine'].includes(e))) {
     return 'advanced'
   }
   return 'intermediate'

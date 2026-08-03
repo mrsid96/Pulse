@@ -22,7 +22,7 @@ function AboutPage() {
       <div className="space-y-4">
         <h2 className="text-xl font-semibold">Features</h2>
         <ul className="list-inside list-disc space-y-2 text-muted-foreground">
-          <li>1,500+ exercises with GIF demonstrations (ExerciseDB)</li>
+          <li>800+ exercises with demonstrations (wger)</li>
           <li>Personalized workout plans for 30, 60, 90, or 120 days</li>
           <li>Progressive overload and adaptive scheduling</li>
           <li>Weight and body measurement tracking</li>

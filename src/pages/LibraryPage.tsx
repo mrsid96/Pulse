@@ -65,7 +65,7 @@ export default function LibraryPage() {
       <div>
         <h1 className="text-2xl font-bold">Exercise Library</h1>
         <p className="text-muted-foreground">
-          1,500+ exercises with GIF demonstrations from ExerciseDB
+          800+ exercises with demonstrations from wger
         </p>
       </div>
 
@@ -208,9 +208,9 @@ export default function LibraryPage() {
       )}
 
       <p className="text-center text-xs text-muted-foreground">
-        Exercise data and GIFs provided by{' '}
-        <a href="https://ascendapi.com" target="_blank" rel="noopener noreferrer" className="underline">
-          AscendAPI / ExerciseDB
+        Exercise data provided by{' '}
+        <a href="https://wger.de" target="_blank" rel="noopener noreferrer" className="underline">
+          wger
         </a>
       </p>
     </div>

@@ -1,16 +1,23 @@
 import type {
   ExerciseDbDetailResponse,
+  ExerciseDbExercise,
   ExerciseDbListResponse,
   ExerciseDbNameListResponse,
   ExerciseDbSearchResponse,
   ExerciseListParams,
+  WgerExerciseInfo,
+  WgerPaginated,
 } from './types'
 
-const BASE_URL = import.meta.env.VITE_EXERCISEDB_API_URL || 'https://oss.exercisedb.dev'
+const BASE_URL = import.meta.env.VITE_WGER_API_URL || 'https://wger.de/api/v2'
+const ENGLISH_LANGUAGE_ID = 2
+const DEFAULT_LIMIT = 25
 const MAX_RETRIES = 2
 const RETRY_DELAY_MS = 600
 
 const nameIndexCache = new Map<string, string>()
+let categoryIdByName: Map<string, number> | null = null
+let equipmentIdByName: Map<string, number> | null = null
 
 async function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -32,39 +39,179 @@ async function request<T>(path: string, params?: Record<string, string | number 
     try {
       const res = await fetch(url.toString())
       if (res.status === 503 || res.status === 429) {
-        throw new Error(`ExerciseDB temporarily unavailable (${res.status})`)
+        throw new Error(`wger API temporarily unavailable (${res.status})`)
       }
       if (!res.ok) {
-        throw new Error(`ExerciseDB request failed: ${res.status}`)
+        throw new Error(`wger API request failed: ${res.status}`)
       }
       return (await res.json()) as T
     } catch (err) {
-      lastError = err instanceof Error ? err : new Error('ExerciseDB request failed')
+      lastError = err instanceof Error ? err : new Error('wger API request failed')
       if (attempt < MAX_RETRIES) {
         await sleep(RETRY_DELAY_MS * (attempt + 1))
       }
     }
   }
 
-  throw lastError ?? new Error('ExerciseDB request failed')
+  throw lastError ?? new Error('wger API request failed')
 }
 
-export async function fetchExercises(params: ExerciseListParams = {}): Promise<ExerciseDbListResponse> {
-  return request<ExerciseDbListResponse>('/api/v1/exercises', {
-    limit: params.limit ?? 25,
-    after: params.after,
-    before: params.before,
-    bodyParts: params.bodyParts,
-    equipments: params.equipments,
-    muscles: params.muscles,
+async function loadCategoryMap(): Promise<Map<string, number>> {
+  if (categoryIdByName) return categoryIdByName
+  const data = await request<WgerPaginated<{ id: number; name: string }>>('/exercisecategory/', { limit: 100 })
+  categoryIdByName = new Map(data.results.map((c) => [c.name.toLowerCase(), c.id]))
+  return categoryIdByName
+}
+
+async function loadEquipmentMap(): Promise<Map<string, number>> {
+  if (equipmentIdByName) return equipmentIdByName
+  const data = await request<WgerPaginated<{ id: number; name: string }>>('/equipment/', { limit: 100 })
+  equipmentIdByName = new Map(data.results.map((e) => [e.name.toLowerCase(), e.id]))
+  return equipmentIdByName
+}
+
+function parseOffset(cursor?: string): number {
+  if (!cursor) return 0
+  const offset = Number(cursor)
+  return Number.isFinite(offset) && offset >= 0 ? offset : 0
+}
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/li>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .trim()
+}
+
+function parseDescriptionToInstructions(description: string, descriptionSource?: string): string[] {
+  const html = description || ''
+  const liMatches = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/gis)]
+  const steps = liMatches.map((m) => stripHtml(m[1]).trim()).filter(Boolean)
+  if (steps.length > 0) return steps
+
+  const source = descriptionSource || stripHtml(html)
+  const numbered = source
+    .split(/\n+/)
+    .map((line) => line.replace(/^\d+\.\s*/, '').trim())
+    .filter(Boolean)
+  if (numbered.length > 0) return numbered
+
+  const plain = stripHtml(html)
+  return plain ? [plain] : []
+}
+
+function getEnglishTranslation(info: WgerExerciseInfo) {
+  return info.translations.find((t) => t.language === ENGLISH_LANGUAGE_ID) ?? info.translations[0]
+}
+
+function getExerciseImageUrl(info: WgerExerciseInfo): string {
+  const mainImage = info.images.find((img) => img.is_main) ?? info.images[0]
+  if (mainImage) {
+    return mainImage.thumbnails?.medium ?? mainImage.image
+  }
+  const primaryMuscle = info.muscles[0]
+  if (primaryMuscle?.image_url_main) return primaryMuscle.image_url_main
+  return ''
+}
+
+function mapWgerExercise(info: WgerExerciseInfo): ExerciseDbExercise {
+  const translation = getEnglishTranslation(info)
+  const muscleName = (m: { name_en: string; name: string }) => m.name_en || m.name
+
+  return {
+    exerciseId: String(info.id),
+    name: translation?.name ?? 'Unknown exercise',
+    gifUrl: getExerciseImageUrl(info),
+    bodyParts: [info.category.name],
+    equipments: info.equipment.map((e) => e.name),
+    targetMuscles: info.muscles.map(muscleName),
+    secondaryMuscles: info.muscles_secondary.map(muscleName),
+    instructions: parseDescriptionToInstructions(
+      translation?.description ?? '',
+      translation?.description_source,
+    ),
+  }
+}
+
+function toListResponse(
+  wgerData: WgerPaginated<WgerExerciseInfo>,
+  limit: number,
+  offset: number,
+): ExerciseDbListResponse {
+  const data = wgerData.results.map(mapWgerExercise)
+  const hasNext = offset + limit < wgerData.count
+
+  return {
+    success: true,
+    meta: {
+      total: wgerData.count,
+      hasNextPage: hasNext,
+      hasPreviousPage: offset > 0,
+      nextCursor: hasNext ? String(offset + limit) : undefined,
+      previousCursor: offset > 0 ? String(Math.max(0, offset - limit)) : undefined,
+    },
+    data,
+  }
+}
+
+async function resolveCategoryId(bodyPartName: string): Promise<number | undefined> {
+  const map = await loadCategoryMap()
+  return map.get(bodyPartName.toLowerCase().trim())
+}
+
+async function resolveEquipmentId(equipmentName: string): Promise<number | undefined> {
+  const map = await loadEquipmentMap()
+  return map.get(equipmentName.toLowerCase().trim())
+}
+
+async function fetchExerciseInfoPage(params: {
+  limit: number
+  offset: number
+  categoryId?: number
+  equipmentId?: number
+}): Promise<WgerPaginated<WgerExerciseInfo>> {
+  return request<WgerPaginated<WgerExerciseInfo>>('/exerciseinfo/', {
+    limit: params.limit,
+    offset: params.offset,
+    language: ENGLISH_LANGUAGE_ID,
+    category: params.categoryId,
+    equipment: params.equipmentId,
   })
 }
 
-export async function fetchExerciseById(exerciseId: string): Promise<ExerciseDbDetailResponse> {
-  return request<ExerciseDbDetailResponse>(`/api/v1/exercises/${exerciseId}`)
+export async function fetchExercises(params: ExerciseListParams = {}): Promise<ExerciseDbListResponse> {
+  const limit = params.limit ?? DEFAULT_LIMIT
+  const offset = parseOffset(params.after)
+
+  let categoryId: number | undefined
+  if (params.bodyParts) {
+    categoryId = await resolveCategoryId(params.bodyParts.split(',')[0].trim())
+  }
+
+  let equipmentId: number | undefined
+  if (params.equipments) {
+    const firstEquipment = params.equipments.split(',')[0].trim()
+    equipmentId = await resolveEquipmentId(firstEquipment)
+  }
+
+  const page = await fetchExerciseInfoPage({ limit, offset, categoryId, equipmentId })
+  return toListResponse(page, limit, offset)
 }
 
-/** Prefer list + client match — search endpoint is rate-limited on free tier. */
+export async function fetchExerciseById(exerciseId: string): Promise<ExerciseDbDetailResponse> {
+  const info = await request<WgerExerciseInfo>(`/exerciseinfo/${exerciseId}/`, {
+    language: ENGLISH_LANGUAGE_ID,
+  })
+  return { success: true, data: mapWgerExercise(info) }
+}
+
+/** Client-side name matching — paginates through wger exercise list. */
 export async function searchExercisesDb(
   search: string,
   _threshold = 0.3,
@@ -81,12 +228,14 @@ export async function searchExercisesDb(
     }
   }
 
-  let after: string | undefined
   const matches: ExerciseDbSearchResponse['data'] = []
+  const limit = 50
+  let offset = 0
 
-  for (let page = 0; page < 60; page++) {
-    const result = await fetchExercises({ limit: 25, after })
-    for (const exercise of result.data) {
+  for (let page = 0; page < 40; page++) {
+    const result = await fetchExerciseInfoPage({ limit, offset })
+    for (const raw of result.results) {
+      const exercise = mapWgerExercise(raw)
       const name = exercise.name.toLowerCase()
       if (name.includes(term)) {
         matches.push({
@@ -99,8 +248,8 @@ export async function searchExercisesDb(
     }
 
     if (matches.length > 0) break
-    if (!result.meta.hasNextPage || !result.meta.nextCursor) break
-    after = result.meta.nextCursor
+    offset += limit
+    if (offset >= result.count) break
   }
 
   matches.sort((a, b) => {
@@ -116,36 +265,54 @@ export async function searchExercisesDb(
 }
 
 export async function fetchBodyParts(): Promise<ExerciseDbNameListResponse> {
-  return request<ExerciseDbNameListResponse>('/api/v1/bodyparts')
+  const data = await request<WgerPaginated<{ id: number; name: string }>>('/exercisecategory/', { limit: 100 })
+  return {
+    success: true,
+    data: data.results.map((c) => ({ name: c.name })),
+  }
 }
 
 export async function fetchEquipments(): Promise<ExerciseDbNameListResponse> {
-  return request<ExerciseDbNameListResponse>('/api/v1/equipments')
+  const data = await request<WgerPaginated<{ id: number; name: string }>>('/equipment/', { limit: 100 })
+  return {
+    success: true,
+    data: data.results.map((e) => ({ name: e.name })),
+  }
 }
 
 export async function fetchMuscles(): Promise<ExerciseDbNameListResponse> {
-  return request<ExerciseDbNameListResponse>('/api/v1/muscles')
+  const data = await request<WgerPaginated<{ id: number; name: string; name_en: string }>>('/muscle/', { limit: 100 })
+  return {
+    success: true,
+    data: data.results.map((m) => ({ name: m.name_en || m.name })),
+  }
 }
 
 export async function fetchAllExercises(params: Omit<ExerciseListParams, 'after' | 'before'> = {}) {
   const all: ExerciseDbListResponse['data'] = []
-  let after: string | undefined
-  let hasNext = true
+  const limit = 50
+  let offset = 0
+  let total = Infinity
 
-  while (hasNext) {
-    const page = await fetchExercises({ ...params, limit: 25, after })
-    all.push(...page.data)
-    hasNext = page.meta.hasNextPage
-    after = page.meta.nextCursor
-    if (!after) break
+  let categoryId: number | undefined
+  if (params.bodyParts) {
+    categoryId = await resolveCategoryId(params.bodyParts)
+  }
+
+  while (offset < total) {
+    const page = await fetchExerciseInfoPage({ limit, offset, categoryId })
+    total = page.count
+    all.push(...page.results.map(mapWgerExercise))
+    offset += limit
+    if (offset >= total) break
   }
 
   return all
 }
 
-/** Resolve legacy slug IDs to ExerciseDB IDs without the rate-limited search endpoint. */
+/** Resolve legacy slug IDs to wger numeric IDs. */
 export async function resolveExerciseDbId(exerciseId: string): Promise<string | null> {
-  if (/^[a-zA-Z0-9]{6,10}$/.test(exerciseId)) {
+  if (/^\d+$/.test(exerciseId)) {
     return exerciseId
   }
 
@@ -164,7 +331,7 @@ export async function resolveExerciseDbId(exerciseId: string): Promise<string | 
   return null
 }
 
-/** Client-side filter helper for library search (avoids search API). */
+/** Client-side filter helper for library search. */
 export function filterExercisesByName<T extends { name: string }>(exercises: T[], query: string): T[] {
   const term = query.trim().toLowerCase()
   if (!term) return exercises

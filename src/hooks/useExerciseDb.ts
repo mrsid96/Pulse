@@ -8,7 +8,7 @@ import {
 } from '@/services/exercisedb/client'
 
 export const exerciseDbKeys = {
-  all: ['exercisedb'] as const,
+  all: ['wger'] as const,
   list: (filters: Record<string, string | undefined>) => [...exerciseDbKeys.all, 'list', filters] as const,
   detail: (id: string) => [...exerciseDbKeys.all, 'detail', id] as const,
   search: (q: string) => [...exerciseDbKeys.all, 'search', q] as const,
