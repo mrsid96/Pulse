@@ -198,6 +198,7 @@ export function generateWorkoutPlan(
       const overload = applyProgressiveOverload(ex, weekNumber)
       return {
         exerciseId: ex.id,
+        name: ex.name,
         sets: overload.sets,
         reps: overload.reps,
         restTime: overload.restTime,

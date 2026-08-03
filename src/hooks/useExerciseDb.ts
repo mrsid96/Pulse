@@ -4,7 +4,7 @@ import {
   fetchEquipments,
   fetchExerciseById,
   fetchExercises,
-  resolveExerciseDbId,
+  resolveExerciseData,
 } from '@/services/exercisedb/client'
 
 export const exerciseDbKeys = {
@@ -82,16 +82,11 @@ export function useEquipments() {
   })
 }
 
-/** Resolve legacy slug IDs, then fetch full exercise details. */
-export function useResolvedExercise(exerciseId: string | undefined) {
+/** Resolve stored exercise IDs (wger numeric, legacy slugs) to full exercise data. */
+export function useResolvedExercise(exerciseId: string | undefined, hintName?: string) {
   return useQuery({
-    queryKey: [...exerciseDbKeys.all, 'resolved', exerciseId ?? ''],
-    queryFn: async () => {
-      const resolvedId = await resolveExerciseDbId(exerciseId!)
-      if (!resolvedId) return null
-      const res = await fetchExerciseById(resolvedId)
-      return res.data
-    },
+    queryKey: [...exerciseDbKeys.all, 'resolved', exerciseId ?? '', hintName ?? ''],
+    queryFn: () => resolveExerciseData(exerciseId!, hintName),
     enabled: Boolean(exerciseId),
     staleTime: 60 * 60 * 1000,
     retry: 1,

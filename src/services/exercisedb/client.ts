@@ -8,6 +8,8 @@ import type {
   WgerExerciseInfo,
   WgerPaginated,
 } from './types'
+import { getExerciseById } from '@/constants/exercises'
+import type { Exercise } from '@/types'
 
 const BASE_URL = import.meta.env.VITE_WGER_API_URL || 'https://wger.de/api/v2'
 const ENGLISH_LANGUAGE_ID = 2
@@ -118,6 +120,54 @@ function getExerciseImageUrl(info: WgerExerciseInfo): string {
   const primaryMuscle = info.muscles[0]
   if (primaryMuscle?.image_url_main) return primaryMuscle.image_url_main
   return ''
+}
+
+async function searchWgerExerciseIdByName(name: string): Promise<string | null> {
+  const trimmed = name.trim()
+  if (!trimmed) return null
+
+  const cacheKey = trimmed.toLowerCase()
+  const cached = nameIndexCache.get(cacheKey)
+  if (cached) return cached
+
+  const data = await request<WgerPaginated<{ exercise: number; name: string }>>('/exercise-translation/', {
+    name: trimmed,
+    language: ENGLISH_LANGUAGE_ID,
+    limit: 10,
+  })
+
+  const exact = data.results.find((r) => r.name.toLowerCase() === cacheKey)
+  const match = exact ?? data.results[0]
+  if (!match) return null
+
+  const id = String(match.exercise)
+  nameIndexCache.set(cacheKey, id)
+  return id
+}
+
+function slugToDisplayName(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+function mapLegacyExerciseToDb(exercise: Exercise): ExerciseDbExercise {
+  return {
+    exerciseId: exercise.id,
+    name: exercise.name,
+    gifUrl: '',
+    bodyParts: [exercise.primaryMuscle],
+    equipments: exercise.equipment,
+    targetMuscles: [exercise.primaryMuscle],
+    secondaryMuscles: exercise.secondaryMuscle,
+    instructions: [
+      exercise.description,
+      ...exercise.tips,
+      ...exercise.commonMistakes.map((m) => `Avoid: ${m}`),
+    ].filter(Boolean),
+  }
 }
 
 function mapWgerExercise(info: WgerExerciseInfo): ExerciseDbExercise {
@@ -310,24 +360,92 @@ export async function fetchAllExercises(params: Omit<ExerciseListParams, 'after'
   return all
 }
 
-/** Resolve legacy slug IDs to wger numeric IDs. */
-export async function resolveExerciseDbId(exerciseId: string): Promise<string | null> {
-  if (/^\d+$/.test(exerciseId)) {
-    return exerciseId
+/** Resolve legacy slug / ExerciseDB IDs to wger numeric IDs. */
+export async function resolveExerciseDbId(exerciseId: string, hintName?: string): Promise<string | null> {
+  const id = String(exerciseId).trim()
+  if (!id) return null
+
+  if (/^\d+$/.test(id)) {
+    return id
   }
 
-  const term = exerciseId.replace(/-/g, ' ').toLowerCase().trim()
-  if (!term) return null
-
-  const cached = nameIndexCache.get(term)
+  const cached = nameIndexCache.get(id.toLowerCase())
   if (cached) return cached
+
+  const legacy = getExerciseById(id)
+  if (legacy) {
+    const wgerId = await searchWgerExerciseIdByName(legacy.name)
+    if (wgerId) {
+      nameIndexCache.set(id.toLowerCase(), wgerId)
+      return wgerId
+    }
+  }
+
+  if (hintName) {
+    const wgerId = await searchWgerExerciseIdByName(hintName)
+    if (wgerId) {
+      nameIndexCache.set(id.toLowerCase(), wgerId)
+      return wgerId
+    }
+  }
+
+  const displayName = slugToDisplayName(id)
+  if (displayName) {
+    const wgerId = await searchWgerExerciseIdByName(displayName)
+    if (wgerId) {
+      nameIndexCache.set(id.toLowerCase(), wgerId)
+      return wgerId
+    }
+  }
+
+  const term = id.replace(/-/g, ' ').toLowerCase().trim()
+  const termCached = nameIndexCache.get(term)
+  if (termCached) return termCached
 
   const { data } = await searchExercisesDb(term)
   const match = data[0]
   if (match) {
     nameIndexCache.set(term, match.exerciseId)
+    nameIndexCache.set(id.toLowerCase(), match.exerciseId)
     return match.exerciseId
   }
+
+  return null
+}
+
+/** Resolve any stored exercise ID to full exercise data (wger API + local fallback). */
+export async function resolveExerciseData(
+  exerciseId: string,
+  hintName?: string,
+): Promise<ExerciseDbExercise | null> {
+  const id = String(exerciseId).trim()
+  if (!id) return null
+
+  try {
+    const resolvedId = await resolveExerciseDbId(id, hintName)
+    if (resolvedId) {
+      const res = await fetchExerciseById(resolvedId)
+      return res.data
+    }
+  } catch {
+    // Fall through to local library
+  }
+
+  const legacy = getExerciseById(id)
+  if (legacy) return mapLegacyExerciseToDb(legacy)
+
+  if (hintName) {
+    try {
+      const wgerId = await searchWgerExerciseIdByName(hintName)
+      if (wgerId) {
+        const res = await fetchExerciseById(wgerId)
+        return res.data
+      }
+    } catch {
+      // No wger match
+    }
+  }
+
   return null
 }
 

@@ -54,7 +54,10 @@ export default function WorkoutPlayerPage() {
   }, [timerActive, restTimer])
 
   const currentExercise = workout?.exercises[currentIndex]
-  const { data: exercise, isLoading: exerciseLoading } = useResolvedExercise(currentExercise?.exerciseId)
+  const { data: exercise, isLoading: exerciseLoading } = useResolvedExercise(
+    currentExercise?.exerciseId,
+    currentExercise?.name,
+  )
   const progress = workout ? ((currentIndex + 1) / workout.exercises.length) * 100 : 0
 
   const markComplete = useCallback(() => {
@@ -121,6 +124,15 @@ export default function WorkoutPlayerPage() {
   if (loading) return <PageSkeleton />
   if (!workout) return <div className="text-center py-20">Workout not found</div>
 
+  if (workout.exercises.length === 0) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-muted-foreground">This workout has no exercises. Try regenerating your plan.</p>
+        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
+      </div>
+    )
+  }
+
   if (completed) {
     return (
       <motion.div
@@ -145,16 +157,15 @@ export default function WorkoutPlayerPage() {
 
   if (exerciseLoading) return <FullPageLoader />
 
-  if (!exercise) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
-        <p className="text-muted-foreground">Could not load exercise demonstration.</p>
-        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
-      </div>
-    )
+  const displayName = exercise?.name ?? currentExercise?.name ?? currentExercise?.exerciseId ?? 'Exercise'
+  const displayExercise = exercise ?? {
+    exerciseId: currentExercise?.exerciseId ?? '',
+    name: displayName,
+    gifUrl: '',
+    bodyParts: [],
+    instructions: [],
   }
-
-  const instructions = formatInstructions(exercise.instructions)
+  const instructions = formatInstructions(displayExercise.instructions)
   const isLast = currentIndex === workout.exercises.length - 1
 
   return (
@@ -177,19 +188,25 @@ export default function WorkoutPlayerPage() {
         >
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl capitalize">{exercise.name}</CardTitle>
+              <CardTitle className="text-xl capitalize">{displayName}</CardTitle>
               <div className="flex gap-2">
-                {exercise.bodyParts?.map((part) => (
+                {displayExercise.bodyParts?.map((part) => (
                   <Badge key={part} variant="outline">{capitalize(part)}</Badge>
                 ))}
                 <Badge variant="secondary">{currentExercise?.sets} sets × {currentExercise?.reps}</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              {!exercise && (
+                <p className="text-sm text-muted-foreground">
+                  Could not load the demonstration image, but you can still complete this exercise.
+                </p>
+              )}
+
               <ExerciseGifPlayer
-                key={exercise.exerciseId}
-                gifUrl={exercise.gifUrl}
-                name={exercise.name}
+                key={displayExercise.exerciseId}
+                gifUrl={displayExercise.gifUrl}
+                name={displayName}
               />
 
               {instructions.length > 0 && (
