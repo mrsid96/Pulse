@@ -11,6 +11,7 @@ import type {
   Difficulty,
 } from '@/types'
 import type { PlannerExercise } from '@/services/exercisedb/planner'
+import { hasDemonstrationImage } from '@/services/exercisedb/client'
 import { WORKOUT_SPLITS, SPLIT_MUSCLES, INJURY_EXERCISE_BLACKLIST } from '@/constants'
 import { toISODate } from '@/utils/format'
 
@@ -55,6 +56,7 @@ function selectExercises(
   for (const muscle of muscles) {
     const candidates = library.filter(
       (e) =>
+        hasDemonstrationImage(e.gifUrl) &&
         (e.primaryMuscle === muscle || e.secondaryMuscle.includes(muscle)) &&
         difficulties.includes(e.difficulty) &&
         isExerciseAllowed(e, data.injuries, data.equipment) &&
@@ -77,6 +79,7 @@ function selectExercises(
   while (selected.length < count) {
     const remaining = library.filter(
       (e) =>
+        hasDemonstrationImage(e.gifUrl) &&
         difficulties.includes(e.difficulty) &&
         isExerciseAllowed(e, data.injuries, data.equipment) &&
         !usedIds.has(e.id),

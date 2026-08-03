@@ -1,5 +1,5 @@
 import type { OnboardingData, MuscleGroup, Equipment, Difficulty } from '@/types'
-import { fetchAllExercises } from './client'
+import { fetchAllExercises, hasDemonstrationImage } from './client'
 import type { ExerciseDbExercise } from './types'
 import {
   EQUIPMENT_TO_API,
@@ -88,6 +88,7 @@ export async function loadPlannerExercises(data: OnboardingData): Promise<Planne
     })
 
     for (const raw of exercises) {
+      if (!hasDemonstrationImage(raw.gifUrl)) continue
       const exercise = toPlannerExercise(raw)
       if (!isExerciseAllowed(exercise, data.injuries, data.equipment)) continue
       if (!seen.has(exercise.id)) {

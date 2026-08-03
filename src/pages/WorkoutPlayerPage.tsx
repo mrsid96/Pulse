@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWorkoutDayById, updateWorkoutDay, addWorkoutHistory } from '@/services/firestore'
 import { useResolvedExercise } from '@/hooks/useExerciseDb'
+import { hasDemonstrationImage } from '@/services/exercisedb/client'
 import { formatInstructions } from '@/services/exercisedb/mappers'
 import { formatDuration, capitalize } from '@/utils/format'
 import type { WorkoutDay } from '@/types'
@@ -59,6 +60,20 @@ export default function WorkoutPlayerPage() {
     currentExercise?.name,
   )
   const progress = workout ? ((currentIndex + 1) / workout.exercises.length) * 100 : 0
+
+  // Auto-skip exercises without a demonstration image (legacy workouts or missing wger media)
+  useEffect(() => {
+    if (!workout || !currentExercise || exerciseLoading || currentExercise.skipped) return
+    if (hasDemonstrationImage(exercise?.gifUrl)) return
+
+    const updated = { ...workout }
+    updated.exercises[currentIndex] = { ...currentExercise, skipped: true }
+    setWorkout(updated)
+
+    if (currentIndex < workout.exercises.length - 1) {
+      setCurrentIndex(currentIndex + 1)
+    }
+  }, [workout, currentExercise, exerciseLoading, exercise?.gifUrl, currentIndex])
 
   const markComplete = useCallback(() => {
     if (!workout || !currentExercise) return
@@ -133,6 +148,18 @@ export default function WorkoutPlayerPage() {
     )
   }
 
+  const allSkipped = workout.exercises.every((e) => e.skipped)
+  if (!exerciseLoading && allSkipped) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-muted-foreground">
+          All exercises in this workout were skipped because no demonstration images are available.
+        </p>
+        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
+      </div>
+    )
+  }
+
   if (completed) {
     return (
       <motion.div
@@ -155,17 +182,9 @@ export default function WorkoutPlayerPage() {
     )
   }
 
-  if (exerciseLoading) return <FullPageLoader />
+  if (exerciseLoading || !exercise || !hasDemonstrationImage(exercise.gifUrl)) return <FullPageLoader />
 
-  const displayName = exercise?.name ?? currentExercise?.name ?? currentExercise?.exerciseId ?? 'Exercise'
-  const displayExercise = exercise ?? {
-    exerciseId: currentExercise?.exerciseId ?? '',
-    name: displayName,
-    gifUrl: '',
-    bodyParts: [],
-    instructions: [],
-  }
-  const instructions = formatInstructions(displayExercise.instructions)
+  const instructions = formatInstructions(exercise.instructions)
   const isLast = currentIndex === workout.exercises.length - 1
 
   return (
@@ -188,25 +207,19 @@ export default function WorkoutPlayerPage() {
         >
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl capitalize">{displayName}</CardTitle>
+              <CardTitle className="text-xl capitalize">{exercise.name}</CardTitle>
               <div className="flex gap-2">
-                {displayExercise.bodyParts?.map((part) => (
+                {exercise.bodyParts?.map((part) => (
                   <Badge key={part} variant="outline">{capitalize(part)}</Badge>
                 ))}
                 <Badge variant="secondary">{currentExercise?.sets} sets × {currentExercise?.reps}</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {!exercise && (
-                <p className="text-sm text-muted-foreground">
-                  Could not load the demonstration image, but you can still complete this exercise.
-                </p>
-              )}
-
               <ExerciseGifPlayer
-                key={displayExercise.exerciseId}
-                gifUrl={displayExercise.gifUrl}
-                name={displayName}
+                key={exercise.exerciseId}
+                gifUrl={exercise.gifUrl}
+                name={exercise.name}
               />
 
               {instructions.length > 0 && (

@@ -112,14 +112,16 @@ function getEnglishTranslation(info: WgerExerciseInfo) {
   return info.translations.find((t) => t.language === ENGLISH_LANGUAGE_ID) ?? info.translations[0]
 }
 
-function getExerciseImageUrl(info: WgerExerciseInfo): string {
+function getDemonstrationImageUrl(info: WgerExerciseInfo): string {
   const mainImage = info.images.find((img) => img.is_main) ?? info.images[0]
-  if (mainImage) {
-    return mainImage.thumbnails?.medium ?? mainImage.image
-  }
-  const primaryMuscle = info.muscles[0]
-  if (primaryMuscle?.image_url_main) return primaryMuscle.image_url_main
-  return ''
+  if (!mainImage) return ''
+  return mainImage.thumbnails?.medium ?? mainImage.image
+}
+
+/** True when the URL points to an exercise demonstration (not a muscle diagram placeholder). */
+export function hasDemonstrationImage(gifUrl: string | undefined): boolean {
+  if (!gifUrl) return false
+  return !gifUrl.includes('/static/images/muscles/')
 }
 
 async function searchWgerExerciseIdByName(name: string): Promise<string | null> {
@@ -177,7 +179,7 @@ function mapWgerExercise(info: WgerExerciseInfo): ExerciseDbExercise {
   return {
     exerciseId: String(info.id),
     name: translation?.name ?? 'Unknown exercise',
-    gifUrl: getExerciseImageUrl(info),
+    gifUrl: getDemonstrationImageUrl(info),
     bodyParts: [info.category.name],
     equipments: info.equipment.map((e) => e.name),
     targetMuscles: info.muscles.map(muscleName),
