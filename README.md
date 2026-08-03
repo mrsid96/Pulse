@@ -66,7 +66,7 @@ npm run dev
 - Google Sign-In with persistent sessions
 - Multi-step onboarding questionnaire
 - Deterministic workout plan generation (30/60/90/120 days)
-- 1,500+ exercises with GIF demonstrations via ExerciseDB (AscendAPI)
+- 800+ exercises with demonstrations via [wger](https://wger.de)
 - Workout player with rest timers
 - Progressive overload built into plans
 - Adaptive scheduling for missed workouts
@@ -93,23 +93,21 @@ src/
 ├── layouts/       # App shell layouts
 ├── pages/         # Route entry points (thin — compose features + fetch data)
 ├── routes/        # React Router configuration
-├── services/      # External integrations (Firebase, Firestore, ExerciseDB, planner)
+├── services/      # External integrations (Firebase, Firestore, wger API, planner)
 ├── types/         # Shared TypeScript types
 ├── utils/         # Pure utility functions
 └── constants/     # Static data (achievements, legacy exercise metadata)
 ```
 
-### Exercise data (ExerciseDB / AscendAPI)
+### Exercise data (wger)
 
-Exercise library, GIFs, and instructions come from the free [ExerciseDB OSS API](https://oss.exercisedb.dev/docs) (`https://oss.exercisedb.dev`). No API key is required for development.
+Exercise library, images, and instructions come from the free [wger API](https://wger.de/api/v2/) (`https://wger.de/api/v2`). No API key is required.
 
 Optional override:
 
 ```bash
-VITE_EXERCISEDB_API_URL=https://oss.exercisedb.dev
+VITE_WGER_API_URL=https://wger.de/api/v2
 ```
-
-For production/commercial use, see [AscendAPI on RapidAPI](https://docs.ascendapi.com/quickstart/overview).
 
 ### Conventions
 

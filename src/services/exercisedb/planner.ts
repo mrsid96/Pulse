@@ -1,5 +1,5 @@
 import type { OnboardingData, MuscleGroup, Equipment, Difficulty } from '@/types'
-import { fetchAllExercises } from './client'
+import { fetchAllExercises, hasDemonstrationImage } from './client'
 import type { ExerciseDbExercise } from './types'
 import {
   EQUIPMENT_TO_API,
@@ -26,10 +26,14 @@ export interface PlannerExercise {
 
 function inferDifficulty(exercise: ExerciseDbExercise): Difficulty {
   const eqs = (exercise.equipments ?? []).map((e) => e.toLowerCase())
-  if (eqs.every((e) => ['body weight', 'resistance band', 'stability ball', 'bosu ball'].includes(e))) {
+  if (
+    eqs.every((e) =>
+      ['none (bodyweight exercise)', 'resistance band', 'gym mat', 'swiss ball'].includes(e),
+    )
+  ) {
     return 'beginner'
   }
-  if (eqs.some((e) => ['barbell', 'olympic barbell', 'smith machine'].includes(e))) {
+  if (eqs.some((e) => ['barbell', 'sz-bar', 'cable machine'].includes(e))) {
     return 'advanced'
   }
   return 'intermediate'
@@ -84,6 +88,7 @@ export async function loadPlannerExercises(data: OnboardingData): Promise<Planne
     })
 
     for (const raw of exercises) {
+      if (!hasDemonstrationImage(raw.gifUrl)) continue
       const exercise = toPlannerExercise(raw)
       if (!isExerciseAllowed(exercise, data.injuries, data.equipment)) continue
       if (!seen.has(exercise.id)) {

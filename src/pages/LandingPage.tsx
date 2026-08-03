@@ -6,7 +6,7 @@ import { APP_NAME } from '@/constants'
 
 const features = [
   { icon: Target, title: 'Personalized Plans', description: 'Workout plans tailored to your goals, experience, and equipment' },
-  { icon: Dumbbell, title: '1,500+ Exercises', description: 'Exercise library with GIF demonstrations from ExerciseDB' },
+  { icon: Dumbbell, title: '800+ Exercises', description: 'Exercise library with demonstrations from wger' },
   { icon: TrendingUp, title: 'Track Progress', description: 'Monitor weight, measurements, streaks, and achievements' },
   { icon: Zap, title: 'Zero AI Needed', description: 'Deterministic, rule-based planning that just works' },
 ]

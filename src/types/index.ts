@@ -123,6 +123,7 @@ export interface Exercise {
 
 export interface WorkoutExercise {
   exerciseId: string
+  name?: string
   sets: number
   reps: string
   restTime: number

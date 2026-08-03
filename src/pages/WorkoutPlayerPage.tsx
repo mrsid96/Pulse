@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getWorkoutDayById, updateWorkoutDay, addWorkoutHistory } from '@/services/firestore'
 import { useResolvedExercise } from '@/hooks/useExerciseDb'
+import { hasDemonstrationImage } from '@/services/exercisedb/client'
 import { formatInstructions } from '@/services/exercisedb/mappers'
 import { formatDuration, capitalize } from '@/utils/format'
 import type { WorkoutDay } from '@/types'
@@ -54,8 +55,25 @@ export default function WorkoutPlayerPage() {
   }, [timerActive, restTimer])
 
   const currentExercise = workout?.exercises[currentIndex]
-  const { data: exercise, isLoading: exerciseLoading } = useResolvedExercise(currentExercise?.exerciseId)
+  const { data: exercise, isLoading: exerciseLoading } = useResolvedExercise(
+    currentExercise?.exerciseId,
+    currentExercise?.name,
+  )
   const progress = workout ? ((currentIndex + 1) / workout.exercises.length) * 100 : 0
+
+  // Auto-skip exercises without a demonstration image (legacy workouts or missing wger media)
+  useEffect(() => {
+    if (!workout || !currentExercise || exerciseLoading || currentExercise.skipped) return
+    if (hasDemonstrationImage(exercise?.gifUrl)) return
+
+    const updated = { ...workout }
+    updated.exercises[currentIndex] = { ...currentExercise, skipped: true }
+    setWorkout(updated)
+
+    if (currentIndex < workout.exercises.length - 1) {
+      setCurrentIndex(currentIndex + 1)
+    }
+  }, [workout, currentExercise, exerciseLoading, exercise?.gifUrl, currentIndex])
 
   const markComplete = useCallback(() => {
     if (!workout || !currentExercise) return
@@ -121,6 +139,27 @@ export default function WorkoutPlayerPage() {
   if (loading) return <PageSkeleton />
   if (!workout) return <div className="text-center py-20">Workout not found</div>
 
+  if (workout.exercises.length === 0) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-muted-foreground">This workout has no exercises. Try regenerating your plan.</p>
+        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
+      </div>
+    )
+  }
+
+  const allSkipped = workout.exercises.every((e) => e.skipped)
+  if (!exerciseLoading && allSkipped) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-muted-foreground">
+          All exercises in this workout were skipped because no demonstration images are available.
+        </p>
+        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
+      </div>
+    )
+  }
+
   if (completed) {
     return (
       <motion.div
@@ -143,16 +182,7 @@ export default function WorkoutPlayerPage() {
     )
   }
 
-  if (exerciseLoading) return <FullPageLoader />
-
-  if (!exercise) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
-        <p className="text-muted-foreground">Could not load exercise demonstration.</p>
-        <Button onClick={() => navigate('/planner')}>Back to Planner</Button>
-      </div>
-    )
-  }
+  if (exerciseLoading || !exercise || !hasDemonstrationImage(exercise.gifUrl)) return <FullPageLoader />
 
   const instructions = formatInstructions(exercise.instructions)
   const isLast = currentIndex === workout.exercises.length - 1
