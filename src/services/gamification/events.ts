@@ -7,6 +7,7 @@ import { computeStats, checkNewAchievements, createUserAchievement } from '@/ser
 import { calculateStreak } from '@/services/gamification/streak'
 import { getFriendCount } from '@/services/firestore/friends'
 import { getDailyMissions, saveDailyMissions, getWeeklyChallenge, saveWeeklyChallenge } from '@/services/firestore/missions'
+import { createNotification } from '@/services/firestore/notifications'
 import { toISODate } from '@/utils/format'
 
 export interface WorkoutCompleteResult {
@@ -81,6 +82,15 @@ export async function onWorkoutCompleted(
   let finalLevel = getLevelForXP(totalXP)
   for (const achievement of newAchievements) {
     await unlockAchievement(createUserAchievement(userId, achievement.id))
+    await createNotification({
+      userId,
+      senderId: userId,
+      senderName: 'You',
+      type: 'achievement',
+      title: 'Achievement Unlocked!',
+      message: `${achievement.icon} ${achievement.name}`,
+      link: '/achievements',
+    })
     const bonus = awardXP(finalXP, 'achievement_earned')
     finalXP = bonus.newXP
     finalLevel = bonus.newLevel

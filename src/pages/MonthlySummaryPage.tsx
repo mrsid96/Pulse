@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Calendar } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
 import { ShareCard } from '@/components/gamification/ShareCard'
+import { PageHeader } from '@/components/common/PageHeader'
 import { getWorkoutHistory, getActiveWorkoutPlan, getWorkoutDays, getUserAchievements } from '@/services/firestore'
 import { getUserStats } from '@/services/firestore/users'
 import { generateMonthlySummary } from '@/services/gamification/summary'
@@ -40,17 +40,22 @@ export default function MonthlySummaryPage() {
   }, [user])
 
   if (loading) return <PageSkeleton />
-  if (!summary) return null
+  if (!summary || !user) return null
 
   return (
     <div className="space-y-6 max-w-lg mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Calendar className="h-6 w-6" /> Monthly Summary
-        </h1>
-        <p className="text-muted-foreground">Your fitness recap for {summary.month}</p>
-      </div>
-      <ShareCard summary={summary} userName={user?.displayName || 'Athlete'} level={level} />
+      <PageHeader
+        title="Monthly Summary"
+        subtitle={`Your fitness recap for ${summary.month}`}
+        backTo="/profile"
+      />
+      <ShareCard
+        summary={summary}
+        userName={user.displayName || 'Athlete'}
+        userId={user.uid}
+        photoURL={user.photoURL}
+        level={level}
+      />
     </div>
   )
 }

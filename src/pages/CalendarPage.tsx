@@ -50,7 +50,7 @@ export default function CalendarPage() {
   if (error) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Calendar" />
+        <PageHeader title="Calendar" backTo="/profile" />
         <p className="text-center text-muted-foreground">{error}</p>
         <Button onClick={() => window.location.reload()} className="mx-auto block">Retry</Button>
       </div>
@@ -69,7 +69,7 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Calendar" subtitle="Track completed, scheduled, and missed workouts" />
+      <PageHeader title="Calendar" subtitle="Track completed, scheduled, and missed workouts" backTo="/profile" />
 
       <div className="flex items-center justify-between">
         <button

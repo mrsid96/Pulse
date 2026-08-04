@@ -74,6 +74,8 @@ export interface UserProfile {
   name: string
   email: string
   username: string
+  nameLower?: string
+  searchTokens?: string[]
   photoURL: string | null
   createdAt: string
   updatedAt: string

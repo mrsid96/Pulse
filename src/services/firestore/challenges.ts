@@ -4,6 +4,8 @@ import {
 import { db } from '@/services/firebase/config'
 import type { Challenge, ChallengeType, ChallengeStatus } from '@/types/social'
 import { MAX_ACTIVE_CHALLENGES } from '@/types/gamification'
+import { createNotification } from '@/services/firestore/notifications'
+import { getUserProfileById } from '@/services/firestore/users'
 import { toISODate } from '@/utils/format'
 
 const CHALLENGE_LABELS: Record<ChallengeType, string> = {
@@ -49,6 +51,18 @@ export async function createChallenge(
   const ref = await addDoc(collection(db, 'challenges'), challenge)
   challenge.id = ref.id
   await setDoc(ref, challenge)
+
+  const challenger = await getUserProfileById(challengerId)
+  await createNotification({
+    userId: challengedId,
+    senderId: challengerId,
+    senderName: challenger?.name || 'Someone',
+    type: 'challenge_invite',
+    title: 'New Challenge',
+    message: `${challenger?.name || 'Someone'} challenged you to ${CHALLENGE_LABELS[type]}`,
+    link: `/challenges/${challenge.id}`,
+  })
+
   return challenge
 }
 

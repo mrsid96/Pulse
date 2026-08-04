@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Heart, Search } from 'lucide-react'
+import { PageHeader } from '@/components/common/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -47,7 +48,7 @@ export default function FavoritesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Favorites</h1>
+      <PageHeader title="Favorites" backTo="/profile" />
 
       {favoriteExercises.length > 0 && (
         <div className="space-y-3">

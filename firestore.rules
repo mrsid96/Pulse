@@ -18,6 +18,10 @@ service cloud.firestore {
       return isAuthenticated() && request.resource.data.userId == request.auth.uid;
     }
 
+    function isUserOwnedDoc(docId) {
+      return isAuthenticated() && docId.matches('^' + request.auth.uid + '_.*');
+    }
+
     function isFriend(userId) {
       let friendId = 'friend_' +
         (request.auth.uid < userId ? request.auth.uid : userId) + '_' +
@@ -81,11 +85,19 @@ service cloud.firestore {
     }
 
     match /friendRequests/{requestId} {
-      allow read: if isAuthenticated() && (
+      allow get: if isAuthenticated() && (
+        !exists(/databases/$(database)/documents/friendRequests/$(requestId)) ||
         resource.data.senderId == request.auth.uid ||
         resource.data.receiverId == request.auth.uid
       );
-      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
+      allow list: if isAuthenticated() && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
+      allow create: if isAuthenticated()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.receiverId != request.auth.uid
+        && request.resource.data.status == 'pending';
       allow update: if isAuthenticated() && (
         resource.data.receiverId == request.auth.uid ||
         resource.data.senderId == request.auth.uid
@@ -93,7 +105,12 @@ service cloud.firestore {
     }
 
     match /friends/{friendId} {
-      allow read: if isAuthenticated() && (
+      allow get: if isAuthenticated() && (
+        !exists(/databases/$(database)/documents/friends/$(friendId)) ||
+        resource.data.user1 == request.auth.uid ||
+        resource.data.user2 == request.auth.uid
+      );
+      allow list: if isAuthenticated() && (
         resource.data.user1 == request.auth.uid ||
         resource.data.user2 == request.auth.uid
       );
@@ -114,15 +131,24 @@ service cloud.firestore {
     }
 
     match /dailyMissions/{docId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow read, create, update: if isUserOwnedDoc(docId);
     }
 
     match /weeklyChallenges/{docId} {
+      allow read, create, update: if isUserOwnedDoc(docId);
+    }
+
+    match /notifications/{notificationId} {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.userId != request.auth.uid;
       allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /sharedSummaries/{shareId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
     }
 
     match /exerciseLibrary/{exerciseId} {

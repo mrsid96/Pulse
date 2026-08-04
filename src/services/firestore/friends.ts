@@ -4,6 +4,8 @@ import {
 import { db } from '@/services/firebase/config'
 import type { FriendRequest, Friend, FriendRequestStatus } from '@/types/social'
 import { MAX_FRIENDS } from '@/types/gamification'
+import { createNotification } from '@/services/firestore/notifications'
+import { getUserProfileById } from '@/services/firestore/users'
 
 function friendDocId(user1: string, user2: string): string {
   const sorted = [user1, user2].sort()
@@ -29,9 +31,29 @@ export async function sendFriendRequest(senderId: string, receiverId: string): P
     status: 'pending',
     createdAt: new Date().toISOString(),
   }
-  const ref = await addDoc(collection(db, 'friendRequests'), request)
+  const ref = await addDoc(collection(db, 'friendRequests'), {
+    senderId,
+    receiverId,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  })
   request.id = ref.id
-  await setDoc(ref, request)
+
+  try {
+    const sender = await getUserProfileById(senderId)
+    await createNotification({
+      userId: receiverId,
+      senderId,
+      senderName: sender?.name || 'Someone',
+      type: 'friend_request',
+      title: 'New Friend Request',
+      message: `${sender?.name || 'Someone'} sent you a friend request`,
+      link: '/friends',
+    })
+  } catch (err) {
+    console.warn('Friend request sent but notification failed:', err)
+  }
+
   return request
 }
 
@@ -94,15 +116,6 @@ export async function getFriendship(user1: string, user2: string): Promise<Frien
   const id = friendDocId(user1, user2)
   const snap = await getDoc(doc(db, 'friends', id))
   if (snap.exists()) return { ...snap.data(), id: snap.id } as Friend
-
-  const q = query(collection(db, 'friends'), where('user1', 'in', [user1, user2]))
-  const allSnap = await getDocs(q)
-  for (const d of allSnap.docs) {
-    const f = d.data() as Friend
-    if ((f.user1 === user1 && f.user2 === user2) || (f.user1 === user2 && f.user2 === user1)) {
-      return { ...f, id: d.id }
-    }
-  }
   return null
 }
 

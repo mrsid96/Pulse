@@ -15,7 +15,7 @@ import { XPBar } from '@/components/gamification/XPBar'
 import { LevelBadge } from '@/components/gamification/LevelBadge'
 import { MissionCard } from '@/features/missions/MissionCard'
 import type { UserStats, DailyMission } from '@/types/gamification'
-import { MOTIVATIONAL_QUOTES } from '@/constants'
+import { getMotivationalQuote } from '@/constants'
 import { formatDate, formatDuration, getDaysRemaining, toISODate, capitalize } from '@/utils/format'
 import type { WorkoutPlan, WorkoutDay, WorkoutHistoryEntry } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
@@ -30,7 +30,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const quote = MOTIVATIONAL_QUOTES[new Date().getDate() % MOTIVATIONAL_QUOTES.length]
+  const [quote] = useState(getMotivationalQuote)
 
   useEffect(() => {
     if (authLoading) return

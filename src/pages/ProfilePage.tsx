@@ -1,34 +1,49 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Settings, Award, Heart, Calendar, Grid3x3, Medal, BarChart2 } from 'lucide-react'
+import { Settings, Award, Heart, Calendar, BarChart2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
-import { getWorkoutHistory, getUserAchievements } from '@/services/firestore'
+import {
+  getWorkoutHistory, getUserAchievements, getActiveWorkoutPlan, getWorkoutDays, getUserProfile,
+} from '@/services/firestore'
 import { getUserStats } from '@/services/firestore/users'
 import { XPBar } from '@/components/gamification/XPBar'
 import { LevelBadge } from '@/components/gamification/LevelBadge'
+import { PersonalRecordsSection } from '@/components/gamification/PersonalRecordsSection'
+import { HeatmapSection } from '@/components/gamification/HeatmapSection'
 import type { UserStats } from '@/types/gamification'
 import { ACHIEVEMENTS } from '@/constants'
 import { capitalize } from '@/utils/format'
-import type { WorkoutHistoryEntry, UserAchievement } from '@/types'
+import type { WorkoutHistoryEntry, UserAchievement, WorkoutDay, UserProfile } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
 
 export default function ProfilePage() {
   const { user, preferences } = useAuth()
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>([])
+  const [days, setDays] = useState<WorkoutDay[]>([])
   const [achievements, setAchievements] = useState<UserAchievement[]>([])
   const [stats, setStats] = useState<UserStats | null>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!user) return
     async function load() {
       try {
-        setHistory(await getWorkoutHistory(user!.uid))
-        setAchievements(await getUserAchievements(user!.uid))
-        setStats(await getUserStats(user!.uid))
+        const [h, a, s, p, plan] = await Promise.all([
+          getWorkoutHistory(user!.uid),
+          getUserAchievements(user!.uid),
+          getUserStats(user!.uid),
+          getUserProfile(user!.uid),
+          getActiveWorkoutPlan(user!.uid),
+        ])
+        setHistory(h)
+        setAchievements(a)
+        setStats(s)
+        setProfile(p)
+        if (plan) setDays(await getWorkoutDays(plan.id, user!.uid))
       } catch (err) {
         console.error(err)
       } finally {
@@ -55,7 +70,10 @@ export default function ProfilePage() {
         )}
         <div>
           <h1 className="text-2xl font-bold">{user?.displayName}</h1>
-          <p className="text-muted-foreground">{user?.email}</p>
+          {profile?.username && (
+            <p className="text-muted-foreground">@{profile.username}</p>
+          )}
+          <p className="text-sm text-muted-foreground">{user?.email}</p>
           {stats && <div className="mt-1"><LevelBadge level={stats.level} /></div>}
         </div>
       </div>
@@ -101,6 +119,13 @@ export default function ProfilePage() {
         </Card>
       )}
 
+      <div>
+        <h2 className="text-lg font-semibold mb-3">Personal Records</h2>
+        <PersonalRecordsSection records={stats?.personalRecords ?? null} />
+      </div>
+
+      <HeatmapSection history={history} days={days} />
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2"><Award className="h-5 w-5" /> Achievements</CardTitle>
@@ -126,12 +151,10 @@ export default function ProfilePage() {
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Link to="/settings"><Button variant="outline" className="w-full justify-start"><Settings className="mr-2 h-4 w-4" /> Settings</Button></Link>
-        <Link to="/favorites"><Button variant="outline" className="w-full justify-start"><Heart className="mr-2 h-4 w-4" /> Favorites</Button></Link>
-        <Link to="/calendar"><Button variant="outline" className="w-full justify-start"><Calendar className="mr-2 h-4 w-4" /> Calendar</Button></Link>
-        <Link to="/heatmap"><Button variant="outline" className="w-full justify-start"><Grid3x3 className="mr-2 h-4 w-4" /> Heatmap</Button></Link>
-        <Link to="/records"><Button variant="outline" className="w-full justify-start"><Medal className="mr-2 h-4 w-4" /> Personal Records</Button></Link>
-        <Link to="/monthly-summary"><Button variant="outline" className="w-full justify-start"><BarChart2 className="mr-2 h-4 w-4" /> Monthly Summary</Button></Link>
+        <Link to="/profile/settings"><Button variant="outline" className="w-full justify-start"><Settings className="mr-2 h-4 w-4" /> Settings</Button></Link>
+        <Link to="/profile/favorites"><Button variant="outline" className="w-full justify-start"><Heart className="mr-2 h-4 w-4" /> Favorites</Button></Link>
+        <Link to="/profile/calendar"><Button variant="outline" className="w-full justify-start"><Calendar className="mr-2 h-4 w-4" /> Calendar</Button></Link>
+        <Link to="/profile/monthly-summary"><Button variant="outline" className="w-full justify-start"><BarChart2 className="mr-2 h-4 w-4" /> Monthly Summary</Button></Link>
       </div>
     </div>
   )

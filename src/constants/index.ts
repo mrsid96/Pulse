@@ -127,7 +127,62 @@ export const MOTIVATIONAL_QUOTES = [
   'Sweat is just fat crying.',
   'Make yourself proud.',
   'One more rep. One more set. One more day.',
+  'Discipline is choosing between what you want now and what you want most.',
+  'The hardest lift is lifting your butt off the couch.',
+  'You don\'t have to be extreme, just consistent.',
+  'Small progress is still progress.',
+  'Your only limit is you.',
+  'Fall in love with taking care of yourself.',
+  'Strength doesn\'t come from what you can do — it comes from overcoming what you thought you couldn\'t.',
+  'Wake up with determination. Go to bed with satisfaction.',
+  'Be stronger than your excuses.',
+  'The difference between try and triumph is a little umph.',
+  'Train like a beast, look like a beauty.',
+  'Sore today, strong tomorrow.',
+  'Don\'t stop when you\'re tired. Stop when you\'re done.',
+  'Your future self is watching you right now through memories.',
+  'Every workout counts. Every rep matters.',
+  'Champions train, losers complain.',
+  'Fitness is not about being better than someone else. It\'s about being better than you used to be.',
+  'The body achieves what the mind believes.',
+  'No pain, no gain. Shut up and train.',
+  'Motivation gets you started. Habit keeps you going.',
+  'You are one workout away from a good mood.',
+  'Respect your body. It\'s the only one you get.',
+  'Hustle for that muscle.',
+  'Believe in yourself and all that you are.',
+  'It never gets easier. You just get stronger.',
+  'Today I will do what others won\'t, so tomorrow I can do what others can\'t.',
+  'The only person you should try to be better than is the person you were yesterday.',
+  'Excuses don\'t burn calories.',
+  'When you feel like quitting, think about why you started.',
+  'A one-hour workout is 4% of your day. No excuses.',
+  'Strive for progress, not perfection.',
+  'Your health is an investment, not an expense.',
+  'The only bad workout is the one that didn\'t happen — so show up.',
+  'Dream big. Start small. Act now.',
+  'Consistency beats intensity every single time.',
+  'You didn\'t come this far to only come this far.',
+  'Be proud of how hard you\'re trying.',
+  'Rest days are earned, not given.',
+  'Strong is the new beautiful.',
+  'Lift heavy. Live light.',
 ]
+
+const SHOWN_QUOTES_KEY = 'pulse_shown_quotes'
+
+export function getMotivationalQuote(): string {
+  const shown: number[] = JSON.parse(localStorage.getItem(SHOWN_QUOTES_KEY) || '[]')
+  const available = MOTIVATIONAL_QUOTES.map((_, i) => i).filter((i) => !shown.includes(i))
+
+  const pool = available.length > 0 ? available : MOTIVATIONAL_QUOTES.map((_, i) => i)
+  const pick = pool[Math.floor(Math.random() * pool.length)]
+
+  const updated = available.length > 0 ? [...shown, pick] : [pick]
+  localStorage.setItem(SHOWN_QUOTES_KEY, JSON.stringify(updated))
+
+  return MOTIVATIONAL_QUOTES[pick]
+}
 
 export const INJURY_EXERCISE_BLACKLIST: Record<Injury, string[]> = {
   shoulder: ['overhead-press', 'lateral-raise', 'upright-row', 'behind-neck-press'],
