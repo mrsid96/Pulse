@@ -8,7 +8,14 @@ import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getActiveWorkoutPlan, getWorkoutDays, getWorkoutHistory } from '@/services/firestore'
-import { MOTIVATIONAL_QUOTES } from '@/constants'
+import { getUserStats } from '@/services/firestore/users'
+import { getDailyMissions } from '@/services/firestore/missions'
+import { calculateStreak, calculateLongestStreak } from '@/services/gamification/streak'
+import { XPBar } from '@/components/gamification/XPBar'
+import { LevelBadge } from '@/components/gamification/LevelBadge'
+import { MissionCard } from '@/features/missions/MissionCard'
+import type { UserStats, DailyMission } from '@/types/gamification'
+import { getMotivationalQuote } from '@/constants'
 import { formatDate, formatDuration, getDaysRemaining, toISODate, capitalize } from '@/utils/format'
 import type { WorkoutPlan, WorkoutDay, WorkoutHistoryEntry } from '@/types'
 import { PageSkeleton } from '@/components/ui/skeleton'
@@ -18,10 +25,12 @@ export default function DashboardPage() {
   const [plan, setPlan] = useState<WorkoutPlan | null>(null)
   const [days, setDays] = useState<WorkoutDay[]>([])
   const [history, setHistory] = useState<WorkoutHistoryEntry[]>([])
+  const [stats, setStats] = useState<UserStats | null>(null)
+  const [missions, setMissions] = useState<DailyMission[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const quote = MOTIVATIONAL_QUOTES[new Date().getDate() % MOTIVATIONAL_QUOTES.length]
+  const [quote] = useState(getMotivationalQuote)
 
   useEffect(() => {
     if (authLoading) return
@@ -43,6 +52,10 @@ export default function DashboardPage() {
         }
         const h = await getWorkoutHistory(user!.uid)
         if (!cancelled) setHistory(h)
+        const s = await getUserStats(user!.uid)
+        if (!cancelled) setStats(s)
+        const m = await getDailyMissions(user!.uid)
+        if (!cancelled) setMissions(m)
       } catch (err) {
         console.error(err)
         if (!cancelled) setError('Failed to load dashboard data.')
@@ -73,17 +86,28 @@ export default function DashboardPage() {
   const total = days.length
   const completionPercent = total > 0 ? Math.round((completed / total) * 100) : 0
 
-  const streak = calculateStreak(history)
-  const longestStreak = calculateLongestStreak(history)
+  const streak = stats?.currentStreak ?? calculateStreak(history)
+  const longestStreak = stats?.longestStreak ?? calculateLongestStreak(history)
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">
-          Welcome back, {user?.displayName?.split(' ')[0] || 'Athlete'}
-        </h1>
-        <p className="text-muted-foreground italic">"{quote}"</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">
+            Welcome back, {user?.displayName?.split(' ')[0] || 'Athlete'}
+          </h1>
+          <p className="text-muted-foreground italic">"{quote}"</p>
+        </div>
+        {stats && <LevelBadge level={stats.level} size="lg" />}
       </div>
+
+      {stats && (
+        <Card>
+          <CardContent className="p-4">
+            <XPBar xp={stats.xp} level={stats.level} />
+          </CardContent>
+        </Card>
+      )}
 
       {!plan && (
         <Card>
@@ -171,6 +195,18 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {missions.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold">Daily Missions</h2>
+            <Link to="/missions" className="text-sm text-primary hover:underline">View all</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {missions.map((m) => <MissionCard key={m.id} mission={m} />)}
+          </div>
+        </div>
+      )}
+
       {preferences && (
         <Card>
           <CardContent className="flex items-center justify-between p-4">
@@ -187,44 +223,4 @@ export default function DashboardPage() {
       )}
     </div>
   )
-}
-
-function calculateStreak(history: WorkoutHistoryEntry[]): number {
-  if (history.length === 0) return 0
-  let streak = 0
-  const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date))
-  const today = toISODate()
-  let checkDate = today
-
-  for (const entry of sorted) {
-    if (entry.date === checkDate) {
-      streak++
-      const d = new Date(checkDate)
-      d.setDate(d.getDate() - 1)
-      checkDate = toISODate(d)
-    } else if (entry.date < checkDate) {
-      break
-    }
-  }
-  return streak
-}
-
-function calculateLongestStreak(history: WorkoutHistoryEntry[]): number {
-  if (history.length === 0) return 0
-  const dates = [...new Set(history.map((h) => h.date))].sort()
-  let max = 1
-  let current = 1
-
-  for (let i = 1; i < dates.length; i++) {
-    const prev = new Date(dates[i - 1])
-    const curr = new Date(dates[i])
-    const diff = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24)
-    if (diff === 1) {
-      current++
-      max = Math.max(max, current)
-    } else {
-      current = 1
-    }
-  }
-  return max
 }

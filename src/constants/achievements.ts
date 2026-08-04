@@ -56,16 +56,18 @@ function generateAchievements(): Achievement[] {
   })
 
   const goalMilestones = [1]
-  goalMilestones.forEach((n) => {
-    list.push({
-      id: 'goal_complete',
-      name: 'Goal Achieved',
-      description: 'Complete your fitness goal timeline',
-      icon: '👑',
-      requirement: n,
-      type: 'goal',
-    })
+  goalMilestones.forEach(() => {
+    list.push({ id: 'goal_complete', name: 'Goal Achieved', description: 'Complete your fitness goal timeline', icon: '👑', requirement: 1, type: 'goal' })
   })
+
+  const socialAchievements = [
+    { id: 'first_friend', name: 'Social Butterfly', description: 'Add your first friend', icon: '🤝', requirement: 1, type: 'social' as const },
+    { id: 'first_challenge', name: 'Challenger', description: 'Complete your first challenge', icon: '⚔️', requirement: 1, type: 'challenge' as const },
+    { id: 'seven_friends', name: 'Squad Goals', description: 'Add 7 friends', icon: '👥', requirement: 7, type: 'social' as const },
+    { id: 'top_leaderboard', name: 'Top of the Board', description: 'Reach #1 on the friends leaderboard', icon: '🏆', requirement: 1, type: 'leaderboard' as const },
+    { id: 'first_monthly_win', name: 'Monthly Champion', description: 'Win the monthly leaderboard', icon: '🥇', requirement: 1, type: 'leaderboard' as const },
+  ]
+  list.push(...socialAchievements)
 
   // Pad to 100 with progressive combo milestones
   let counter = list.length

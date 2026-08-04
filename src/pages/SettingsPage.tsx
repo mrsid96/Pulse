@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageHeader } from '@/components/common/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -49,7 +50,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
+      <PageHeader title="Settings" backTo="/profile" />
 
       <Card>
         <CardHeader><CardTitle>Profile</CardTitle></CardHeader>
